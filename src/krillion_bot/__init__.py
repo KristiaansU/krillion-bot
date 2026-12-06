@@ -1,0 +1,1 @@
+"""Krillion results bot."""

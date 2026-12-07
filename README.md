@@ -34,8 +34,9 @@ python -m krillion_bot
   result for good; later posts and syncs for that day are ignored.
 - `/krillion-help`: how to use the bot (only the caller sees it).
 
-New pastes are marked with a reaction: ✅ saved, ❌ the player already has a
-result that day, ⏰ not today's puzzle. Only each member's first post of the
+New pastes are marked with a reaction: ✅ saved, ❌ not saved (the player
+already has a result that day, it was removed by an admin, or the score
+doesn't match the emojis), ⏰ not today's puzzle. Only each member's first post of the
 day counts. The bot reads any channel it has access to, so give it #general
 only. Set `DEBUG=true` to log every captured or skipped paste.
 

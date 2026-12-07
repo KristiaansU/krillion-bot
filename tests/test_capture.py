@@ -64,9 +64,23 @@ def test_ignores_bots(bot):
     assert bot.capture(message(PASTE, is_bot=True)) is None
 
 
-def test_ignores_chat_and_broken_pastes(bot):
+def test_ignores_chat(bot):
     assert bot.capture(message("good morning")) is None
-    assert bot.capture(message(BROKEN)) is None
+    assert bot.capture(message("did anyone do Krillion #143 yet?")) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        BROKEN,  # score doesn't match the emojis
+        "Krillion #143 🦐\nabc\n\n🌟🦑🏮🫧⬛🐟🌟",  # score isn't a number
+        "Krillion #143 🦐\n385\n\n🌟🦑🏮🫧⬛🐟",  # only 6 emojis
+        "Krillion #143 🦐\n385",  # no emoji line
+    ],
+)
+def test_broken_pastes_are_reported_and_not_stored(bot, text):
+    assert bot.capture(message(text)) == "broken"
+    assert bot.storage.scores_for_puzzle(143) == []
 
 
 def test_same_message_twice_is_a_duplicate(bot):
@@ -126,9 +140,19 @@ def test_reactions_on_live_posts(bot):
     assert reactions_for(bot, wrong_day) == ["⏰"]
 
 
-def test_no_reaction_for_chat_or_broken_pastes(bot):
+def test_broken_paste_gets_a_cross(bot):
+    assert reactions_for(bot, message(BROKEN)) == ["❌"]
+
+
+def test_removed_entry_gets_a_cross(bot):
+    bot.storage.remove_entry(10, 143)
+    assert reactions_for(bot, message(PASTE)) == ["❌"]
+
+
+def test_no_reaction_for_chat_bots_or_dms(bot):
     assert reactions_for(bot, message("good morning")) == []
-    assert reactions_for(bot, message(BROKEN)) == []
+    assert reactions_for(bot, message(PASTE, is_bot=True)) == []
+    assert reactions_for(bot, message(PASTE, in_server=False)) == []
 
 
 def test_missing_reaction_permission_is_only_a_warning(bot, caplog):

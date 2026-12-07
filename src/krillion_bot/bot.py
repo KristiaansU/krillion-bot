@@ -29,10 +29,12 @@ RESCAN_FLAG = Path("RESCAN_ON_NEXT_START")
 EMBED_COLOUR = discord.Colour(0xF4A6A0)  # shrimp pink
 
 # What capture() did with a paste, and the reaction a live post gets for it.
-Outcome = Literal["saved", "duplicate", "wrong_day"]
+# "broken" is a paste whose score or emojis don't add up.
+Outcome = Literal["saved", "duplicate", "broken", "wrong_day"]
 REACTIONS: dict[Outcome, str] = {
     "saved": "✅",
     "duplicate": "❌",
+    "broken": "❌",
     "wrong_day": "⏰",
 }
 
@@ -58,8 +60,8 @@ class KrillionBot(discord.Client):
     def capture(self, message: discord.Message) -> Outcome | None:
         """Store a message if it holds a valid paste of today's puzzle.
 
-        Returns None for anything that isn't a valid paste (chat, bots,
-        broken pastes), otherwise what happened to it.
+        Returns None for anything that isn't a paste (chat, bots, DMs),
+        otherwise what happened to it.
         """
         # Discord only sends us messages from channels the bot can view, so
         # channel permissions decide where results are collected.
@@ -72,7 +74,7 @@ class KrillionBot(discord.Client):
             log.debug(
                 "Skipped broken paste from %s: %s", message.author.display_name, error
             )
-            return None
+            return "broken"
         if result is None:
             return None
 
@@ -134,7 +136,7 @@ class KrillionBot(discord.Client):
         Each paste is logged by capture() at debug level, the same as live
         messages; the totals are logged at the end.
         """
-        counts = {"saved": 0, "duplicate": 0, "wrong_day": 0}
+        counts = {"saved": 0, "duplicate": 0, "broken": 0, "wrong_day": 0}
         for channel in self.readable_channels():
             mark_key = f"scanned_until:{channel.id}"
             start = after
@@ -161,9 +163,10 @@ class KrillionBot(discord.Client):
 
         log.info(
             "Scan done: %d added, %d ignored (already had that day), "
-            "%d ignored (not that day's puzzle)",
+            "%d ignored (broken), %d ignored (not that day's puzzle)",
             counts["saved"],
             counts["duplicate"],
+            counts["broken"],
             counts["wrong_day"],
         )
         return counts["saved"]

@@ -34,7 +34,8 @@ HELP_SECTIONS: list[tuple[str, str]] = [
         "Posting your result",
         "Paste your Krillion result in the channel. Only your first post of "
         "the day counts, and only for that day's puzzle.\n"
-        "✅ saved · ❌ you already have a result today · ⏰ not today's puzzle",
+        "✅ saved · ❌ not saved (you already have one today, or the score "
+        "doesn't match the emojis) · ⏰ not today's puzzle",
     ),
     (
         "/krillion-remove player:@name day:<day> (admins)",

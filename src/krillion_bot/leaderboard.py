@@ -11,19 +11,9 @@ from krillion_bot.storage import MemberScore
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
 
-# A medal emoji is wider than "4." in Discord's font. A figure space (as wide
-# as a digit) after the number makes up most of the difference, and because it
-# isn't a normal space Discord doesn't turn "4." into a numbered list.
-FIGURE_SPACE = "\u2007"
-
-
 def place_label(rank: int) -> str:
-    """🥇 🥈 🥉 for the podium, then "4." "5." ... padded to about the same width."""
-    if rank in MEDALS:
-        return MEDALS[rank]
-    if rank < 10:
-        return f"{rank}.{FIGURE_SPACE}"
-    return f"{rank}."
+    """🥇 🥈 🥉 for the podium, then "4." "5." ..."""
+    return MEDALS.get(rank, f"{rank}.")
 
 
 def ranks(values: list[Fraction]) -> list[int]:

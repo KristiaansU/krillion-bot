@@ -160,3 +160,29 @@ def test_rescan_flag_is_used_once(tmp_path):
     assert take_rescan_flag(flag)
     assert not flag.exists()
     assert not take_rescan_flag(flag)
+
+
+def test_help_embed_lists_every_command(bot):
+    from krillion_bot.bot import help_embed
+
+    embed = help_embed()
+    names = [field.name for field in embed.fields]
+    for command in bot.tree.get_commands():
+        assert any(name.startswith(f"/{command.name}") for name in names)
+    text = " ".join(field.value for field in embed.fields)
+    assert "✅" in text and "❌" in text and "⏰" in text
+    # Discord limits: 1024 characters per field value, 25 fields.
+    assert all(len(field.value) <= 1024 for field in embed.fields)
+    assert len(embed.fields) <= 25
+
+
+def test_help_is_only_shown_to_the_caller(bot):
+    command = bot.tree.get_command("krillion-help")
+    sent = {}
+
+    async def send_message(**kwargs):
+        sent.update(kwargs)
+
+    interaction = SimpleNamespace(response=SimpleNamespace(send_message=send_message))
+    asyncio.run(command.callback(interaction))
+    assert sent["ephemeral"] is True

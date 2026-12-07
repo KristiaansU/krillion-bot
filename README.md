@@ -29,6 +29,7 @@ python -m krillion_bot
   `05-12-2026`, `05.12` (this year), `yesterday`, `3 days ago` or `last week`.
 - `/krillion day:summary`: wins per member and which puzzles; ties split the win.
 - `/sync`: re-read the last 7 days in every channel the bot can read.
+- `/krillion-help`: how to use the bot (only the caller sees it).
 
 New pastes are marked with a reaction: ✅ saved, ❌ the player already has a
 result that day, ⏰ not today's puzzle. Only each member's first post of the

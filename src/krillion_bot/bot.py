@@ -14,6 +14,7 @@ from discord import app_commands
 from krillion_bot.config import Config
 from krillion_bot.cooldown import Cooldown
 from krillion_bot.day_query import DayQueryError, resolve_puzzle
+from krillion_bot.help_text import HELP_SECTIONS
 from krillion_bot.leaderboard import day_lines, day_title, summary_lines
 from krillion_bot.parser import InvalidResultError, parse_result
 from krillion_bot.puzzle_day import current_puzzle_number, today_in_new_york
@@ -232,6 +233,13 @@ class KrillionBot(discord.Client):
             await interaction.response.send_message(embed=embed)
 
         @self.tree.command(
+            name="krillion-help", description="How to use the Krillion bot"
+        )
+        async def krillion_help(interaction: discord.Interaction) -> None:
+            # Only the caller sees it (ephemeral), so no cooldown is needed.
+            await interaction.response.send_message(embed=help_embed(), ephemeral=True)
+
+        @self.tree.command(
             name="sync", description=f"Re-read the last {SYNC_DAYS} days of results"
         )
         async def sync(interaction: discord.Interaction) -> None:
@@ -246,6 +254,13 @@ class KrillionBot(discord.Client):
             await interaction.followup.send(
                 f"Synced the last {SYNC_DAYS} days: {new} new results."
             )
+
+
+def help_embed() -> discord.Embed:
+    embed = discord.Embed(title="Krillion bot 🦐", colour=EMBED_COLOUR)
+    for heading, body in HELP_SECTIONS:
+        embed.add_field(name=heading, value=body, inline=False)
+    return embed
 
 
 def take_rescan_flag(flag: Path = RESCAN_FLAG) -> bool:

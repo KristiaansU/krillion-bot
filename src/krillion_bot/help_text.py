@@ -1,0 +1,38 @@
+"""Text for /krillion-help: (heading, body) sections shown as embed fields."""
+
+from __future__ import annotations
+
+HELP_SECTIONS: list[tuple[str, str]] = [
+    (
+        "/krillion",
+        "Today's leaderboard, highest score first, with 🥇🥈🥉 for the top 3.",
+    ),
+    (
+        "/krillion day:<day>",
+        "Another day's leaderboard. `<day>` can be:\n"
+        "• `143` or `#143`: puzzle number\n"
+        "• `05.12.2026`, `05-12-2026` or `05/12/2026`: a date\n"
+        "• `05.12`: a date this year\n"
+        "• `yesterday`, `3 days ago`, `last week`",
+    ),
+    (
+        "/krillion day:summary",
+        "Wins per player and which puzzles they won. "
+        "A tie splits the win, e.g. 2 winners get 1/2 each.",
+    ),
+    (
+        "/sync",
+        "Re-reads the last 7 days of the channel and adds any results "
+        "the bot missed (e.g. while it was offline).",
+    ),
+    (
+        "/krillion-help",
+        "This message. Only you can see it.",
+    ),
+    (
+        "Posting your result",
+        "Paste your Krillion result in the channel. Only your first post of "
+        "the day counts, and only for that day's puzzle.\n"
+        "✅ saved · ❌ you already have a result today · ⏰ not today's puzzle",
+    ),
+]

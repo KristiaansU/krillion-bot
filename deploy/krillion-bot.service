@@ -1,0 +1,14 @@
+[Unit]
+Description=Krillion Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=krillion
+WorkingDirectory=/home/krillion/krillion-bot
+ExecStart=/home/krillion/krillion-bot/.venv/bin/python -m krillion_bot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

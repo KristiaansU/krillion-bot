@@ -5,6 +5,7 @@ description = "Discord bot that collects Krillion results pasted in chat and bui
 requires-python = ">=3.11"
 dependencies = [
     "discord.py>=2.7,<3",
+    "python-dotenv>=1.2",
     # Windows has no system time zone database, so zoneinfo needs this package.
     "tzdata; sys_platform == 'win32'",
 ]

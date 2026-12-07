@@ -3,7 +3,7 @@
 A paste looks like this (the score line, a blank line, then 7 emojis):
 
     Krillion #143 🦐
-    450
+    385
 
     🌟🦑🏮🫧⬛🐟🌟
 
@@ -21,7 +21,7 @@ EMOJI_SCORES: dict[str, int] = {
     "🫧": 10,
     "🐟": 30,
     "🦑": 60,
-    "🏮": 80,
+    "🏮": 85,
     "🌟": 100,
     "⬛": 0,
 }
@@ -77,13 +77,13 @@ def parse_result(text: str) -> KrillionResult | None:
     result_lines = lines[start: start + 4]
 
     match result_lines:
-        case [header, score_raw, "", emojisRaw]:
+        case [header, score_raw, "", emojis_raw]:
             if HEADER_RE.fullmatch(header) is None:
                 raise InvalidResultError(f"Bad header: {header!r}")
 
             puzzle_number: int = _try_parse(header[10:-2])
             score: int = _try_parse(score_raw)
-            emojis: tuple[str, ...] = _parse_emojis(emojisRaw)
+            emojis: tuple[str, ...] = _parse_emojis(emojis_raw)
 
             # Checks whether emoji total points add up
             if score != sum(EMOJI_SCORES[e] for e in emojis):
@@ -104,7 +104,9 @@ def _try_parse(s: str) -> int:
 def _parse_emojis(emojis_raw: str) -> tuple[str, ...]:
     emojis_raw = "".join(emojis_raw.split()).strip().replace(INVISIBLE_CHAR, "")
     if len(emojis_raw) != ANSWERS_PER_PUZZLE:
-        raise InvalidResultError(f"Invalid emoji length: {len(emojis_raw)}, for emojis: {emojis_raw}")
+        raise InvalidResultError(
+            f"Invalid emoji length: {len(emojis_raw)}, for emojis: {emojis_raw}"
+        )
 
     for char in emojis_raw:
         if char not in EMOJI_SCORES:

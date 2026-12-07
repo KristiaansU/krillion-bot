@@ -2,8 +2,8 @@ import pytest
 
 from krillion_bot.parser import InvalidResultError, KrillionResult, parse_result
 
-# 100 + 60 + 80 + 10 + 0 + 30 + 100 = 380
-VALID = "Krillion #143 🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟"
+# 100 + 60 + 85 + 10 + 0 + 30 + 100 = 385
+VALID = "Krillion #143 🦐\n385\n\n🌟🦑🏮🫧⬛🐟🌟"
 
 
 # --- Happy path -------------------------------------------------------------
@@ -13,7 +13,7 @@ def test_parses_a_valid_paste():
     result = parse_result(VALID)
     assert result == KrillionResult(
         puzzle_number=143,
-        score=380,
+        score=385,
         emojis=("🌟", "🦑", "🏮", "🫧", "⬛", "🐟", "🌟"),
     )
 
@@ -32,7 +32,7 @@ def test_zero_score_is_valid():
 
 def test_black_square_with_variation_selector():
     # Some phones send ⬛ followed by an invisible U+FE0F "variation selector".
-    text = "Krillion #143 🦐\n380\n\n🌟🦑🏮🫧⬛️🐟🌟"
+    text = "Krillion #143 🦐\n385\n\n🌟🦑🏮🫧⬛️🐟🌟"
     result = parse_result(text)
     assert result is not None
     assert result.emojis[4] == "⬛"
@@ -41,7 +41,7 @@ def test_black_square_with_variation_selector():
 def test_windows_line_endings():
     result = parse_result(VALID.replace("\n", "\r\n"))
     assert result is not None
-    assert result.score == 380
+    assert result.score == 385
 
 
 @pytest.mark.parametrize(
@@ -64,9 +64,9 @@ def test_header_must_start_a_line():
 
 
 def test_emojis_separated_by_spaces():
-    result = parse_result("Krillion #143 🦐\n380\n\n🌟 🦑 🏮 🫧 ⬛ 🐟 🌟")
+    result = parse_result("Krillion #143 🦐\n385\n\n🌟 🦑 🏮 🫧 ⬛ 🐟 🌟")
     assert result is not None
-    assert result.score == 380
+    assert result.score == 385
 
 
 # --- Not a Krillion message at all -> None -----------------------------------
@@ -92,18 +92,18 @@ def test_ordinary_chat_returns_none(text):
     "text, why",
     [
         ("Krillion #143 🦐\n390\n\n🌟🦑🏮🫧⬛🐟🌟", "score doesn't match emoji sum"),
-        ("Krillion #143 🦐\n280\n\n🌟🦑🏮🫧⬛🐟", "only 6 emojis"),
-        ("Krillion #143 🦐\n480\n\n🌟🦑🏮🫧⬛🐟🌟🌟", "8 emojis"),
-        ("Krillion #143 🦐\n380\n\n🌟🦑🏮🍕⬛🐟🌟", "unknown emoji"),
+        ("Krillion #143 🦐\n285\n\n🌟🦑🏮🫧⬛🐟", "only 6 emojis"),
+        ("Krillion #143 🦐\n485\n\n🌟🦑🏮🫧⬛🐟🌟🌟", "8 emojis"),
+        ("Krillion #143 🦐\n385\n\n🌟🦑🏮🍕⬛🐟🌟", "unknown emoji"),
         ("Krillion #143 🦐\n\n🌟🦑🏮🫧⬛🐟🌟", "missing score line"),
         ("Krillion #143 🦐\nlots\n\n🌟🦑🏮🫧⬛🐟🌟", "score isn't a number"),
-        ("Krillion #143 🦐\n380", "no emoji line"),
-        ("Krillion #143🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "no space before shrimp"),
-        ("Krillion #143\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "no shrimp"),
-        ("Krillion #1_43 🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "underscore in puzzle number"),
-        ("Krillion #143 🦐\n+380\n\n🌟🦑🏮🫧⬛🐟🌟", "score with plus sign"),
+        ("Krillion #143 🦐\n385", "no emoji line"),
+        ("Krillion #143🦐\n385\n\n🌟🦑🏮🫧⬛🐟🌟", "no space before shrimp"),
+        ("Krillion #143\n385\n\n🌟🦑🏮🫧⬛🐟🌟", "no shrimp"),
+        ("Krillion #1_43 🦐\n385\n\n🌟🦑🏮🫧⬛🐟🌟", "underscore in puzzle number"),
+        ("Krillion #143 🦐\n+385\n\n🌟🦑🏮🫧⬛🐟🌟", "score with plus sign"),
         ("Krillion #143 🦐\n٣٨٠\n\n🌟🦑🏮🫧⬛🐟🌟", "non-ASCII digits"),
-        ("Krillion #143 🦐\n380\noops\n🌟🦑🏮🫧⬛🐟🌟", "third line not blank"),
+        ("Krillion #143 🦐\n385\noops\n🌟🦑🏮🫧⬛🐟🌟", "third line not blank"),
         (
             "nice one\nKrillion #143 🦐\n390\n\n🌟🦑🏮🫧⬛🐟🌟\nlol",
             "broken paste inside chat",

@@ -1,0 +1,177 @@
+"""The Discord bot: silent capture, /sync and /krillion."""
+
+from __future__ import annotations
+
+import logging
+import time
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+import discord
+from discord import app_commands
+
+from krillion_bot.config import Config
+from krillion_bot.cooldown import Cooldown
+from krillion_bot.leaderboard import summary_lines, today_lines
+from krillion_bot.parser import InvalidResultError, parse_result
+from krillion_bot.puzzle_day import current_puzzle_number
+from krillion_bot.storage import Storage
+
+log = logging.getLogger("krillion_bot")
+
+SYNC_DAYS = 7
+
+
+class KrillionBot(discord.Client):
+    def __init__(self, config: Config) -> None:
+        # Only the gateway events we use: no members, presences, DMs, reactions...
+        intents = discord.Intents.none()
+        intents.guilds = True  # know the server and its channels
+        intents.guild_messages = True  # receive new messages in server channels
+        intents.message_content = True  # read the pasted text (privileged)
+        super().__init__(intents=intents)
+
+        self.config = config
+        self.storage = Storage(config.database_path)
+        self.cooldown = Cooldown(config.cooldown_seconds)
+        self.tree = app_commands.CommandTree(self)
+        self.did_first_ready = False
+        self._add_commands()
+
+    # --- Capturing results -------------------------------------------------
+
+    def capture(self, message: discord.Message) -> bool:
+        """Store a message if it holds a valid paste. Returns True if new."""
+        # Discord only sends us messages from channels the bot can view, so
+        # channel permissions decide where results are collected.
+        if message.author.bot or message.guild is None:
+            return False
+
+        try:
+            result = parse_result(message.content)
+        except InvalidResultError as error:
+            log.debug("Skipped broken paste from %s: %s", message.author, error)
+            return False
+        if result is None:
+            return False
+
+        is_new = self.storage.add_post(
+            message_id=message.id,
+            member_id=message.author.id,
+            member_name=message.author.display_name,
+            puzzle_number=result.puzzle_number,
+            score=result.score,
+            emojis=result.emojis,
+            posted_at=message.created_at,
+        )
+        if is_new:
+            log.debug(
+                "Captured #%d: %s scored %d",
+                result.puzzle_number,
+                message.author.display_name,
+                result.score,
+            )
+        return is_new
+
+    def readable_channels(self) -> list[discord.TextChannel]:
+        """Text channels where the bot may read the message history."""
+        channels = []
+        for guild in self.guilds:
+            for channel in guild.text_channels:
+                allowed = channel.permissions_for(guild.me)
+                if allowed.view_channel and allowed.read_message_history:
+                    channels.append(channel)
+        return channels
+
+    async def scan_history(self, after: datetime | None) -> int:
+        """Read old messages in every readable channel. Returns how many were new."""
+        new = 0
+        for channel in self.readable_channels():
+            async for message in channel.history(limit=None, after=after):
+                if self.capture(message):
+                    new += 1
+            log.info("Scanned #%s (after=%s)", channel.name, after)
+        log.info("Scan done: %d new results", new)
+        return new
+
+    # --- Discord events ----------------------------------------------------
+
+    async def register_commands(self, guild: discord.Guild) -> None:
+        # Per-server commands show up instantly (global ones can take an hour).
+        self.tree.copy_global_to(guild=guild)
+        await self.tree.sync(guild=guild)
+        log.info("Slash commands registered in %s", guild.name)
+
+    async def on_ready(self) -> None:
+        log.info("Logged in as %s", self.user)
+        # on_ready can fire again after a reconnect; do this only once.
+        if self.did_first_ready:
+            return
+        self.did_first_ready = True
+
+        for guild in self.guilds:
+            await self.register_commands(guild)
+        if self.config.full_scan_on_startup:
+            await self.scan_history(after=None)
+
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        await self.register_commands(guild)
+
+    async def on_message(self, message: discord.Message) -> None:
+        self.capture(message)
+
+    # --- Slash commands ----------------------------------------------------
+
+    async def _on_cooldown(self, interaction: discord.Interaction, key: str) -> bool:
+        """Reply privately and return True if this command must wait."""
+        wait = self.cooldown.try_use(key, time.monotonic())
+        if wait > 0:
+            await interaction.response.send_message(
+                f"Slow down, try again in {wait:.0f}s.", ephemeral=True
+            )
+            return True
+        return False
+
+    def _add_commands(self) -> None:
+        @self.tree.command(name="krillion", description="Krillion leaderboard")
+        @app_commands.describe(view="today (default) or summary of wins")
+        async def krillion(
+            interaction: discord.Interaction,
+            view: Literal["today", "summary"] = "today",
+        ) -> None:
+            if await self._on_cooldown(interaction, f"krillion {view}"):
+                return
+
+            if view == "summary":
+                text = summary_lines(self.storage.all_scores())
+            else:
+                puzzle = current_puzzle_number(datetime.now(UTC))
+                text = today_lines(puzzle, self.storage.scores_for_puzzle(puzzle))
+            await interaction.response.send_message(text)
+
+        @self.tree.command(
+            name="sync", description=f"Re-read the last {SYNC_DAYS} days of results"
+        )
+        async def sync(interaction: discord.Interaction) -> None:
+            if await self._on_cooldown(interaction, "sync"):
+                return
+
+            # Reading history can take a few seconds; Discord wants an answer
+            # within 3, so acknowledge first and reply when done.
+            await interaction.response.defer()
+            since = datetime.now(UTC) - timedelta(days=SYNC_DAYS)
+            new = await self.scan_history(after=since)
+            await interaction.followup.send(
+                f"Synced the last {SYNC_DAYS} days: {new} new results."
+            )
+
+
+def run(config: Config) -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if config.debug else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    logging.getLogger("discord").setLevel(logging.INFO)  # its DEBUG is very noisy
+
+    bot = KrillionBot(config)
+    bot.run(config.token, log_handler=None)  # keep our logging setup

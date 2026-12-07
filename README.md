@@ -1,7 +1,7 @@
 # Krillion bot
 
 Discord bot that silently collects Krillion results pasted in a channel and
-answers `/krillion`, `/krillion summary` and `/sync`.
+answers `/krillion` and `/sync`.
 
 ## Setup (once)
 
@@ -13,3 +13,25 @@ pytest                           # run the tests
 ruff check .                     # lint (style + common bugs)
 mypy                             # type-check src/
 ```
+
+## Run
+
+```bash
+cp .env.example .env             # then fill in the token
+python -m krillion_bot
+```
+
+## Commands
+
+- `/krillion`: today's leaderboard, highest score first.
+- `/krillion view:summary`: wins per member and which puzzles; ties split the win.
+- `/sync`: re-read the last 7 days in every channel the bot can read.
+
+New pastes are captured silently in any channel the bot can read; Discord
+channel permissions decide which (give it #general only). Set `DEBUG=true` to
+log every captured or skipped paste.
+
+## Deploy
+
+`deploy/krillion-bot.service` is a systemd unit for a Linux server.
+

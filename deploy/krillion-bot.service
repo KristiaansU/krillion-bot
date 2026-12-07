@@ -6,6 +6,8 @@ Wants=network-online.target
 [Service]
 User=krillion
 WorkingDirectory=/home/krillion/krillion-bot
+# Write log lines to the journal immediately instead of in chunks.
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/home/krillion/krillion-bot/.venv/bin/python -m krillion_bot
 Restart=always
 RestartSec=10

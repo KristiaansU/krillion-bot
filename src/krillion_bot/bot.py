@@ -14,7 +14,7 @@ from krillion_bot.cooldown import Cooldown
 from krillion_bot.day_query import DayQueryError, resolve_puzzle
 from krillion_bot.leaderboard import day_lines, day_title, summary_lines
 from krillion_bot.parser import InvalidResultError, parse_result
-from krillion_bot.puzzle_day import today_in_new_york
+from krillion_bot.puzzle_day import current_puzzle_number, today_in_new_york
 from krillion_bot.storage import Storage
 
 log = logging.getLogger("krillion_bot")
@@ -51,9 +51,16 @@ class KrillionBot(discord.Client):
         try:
             result = parse_result(message.content)
         except InvalidResultError as error:
-            log.debug("Skipped broken paste from %s: %s", message.author, error)
+            log.debug(
+                "Skipped broken paste from %s: %s", message.author.display_name, error
+            )
             return False
         if result is None:
+            return False
+
+        # Only the puzzle of the day it was posted counts (New York midnight
+        # switch). Uses the message's own time, so /sync of old days still works.
+        if result.puzzle_number != current_puzzle_number(message.created_at):
             return False
 
         stored = self.storage.add_post(
@@ -65,13 +72,16 @@ class KrillionBot(discord.Client):
             emojis=result.emojis,
             posted_at=message.created_at,
         )
-        # Later posts for a day the member already has are ignored silently.
+        name = message.author.display_name
         if stored:
             log.debug(
-                "Captured #%d: %s scored %d",
+                "Captured #%d: %s scored %d", result.puzzle_number, name, result.score
+            )
+        else:
+            log.debug(
+                "Ignored #%d from %s: already have their first post for that day",
                 result.puzzle_number,
-                message.author.display_name,
-                result.score,
+                name,
             )
         return stored
 
@@ -197,6 +207,7 @@ def run(config: Config) -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     logging.getLogger("discord").setLevel(logging.INFO)  # its DEBUG is very noisy
+    log.info("Debug logging is %s", "ON" if config.debug else "off (set DEBUG=true)")
 
     bot = KrillionBot(config)
     bot.run(config.token, log_handler=None)  # keep our logging setup

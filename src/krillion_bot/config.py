@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,9 @@ def _flag(name: str) -> bool:
 
 
 def load_config() -> Config:
-    load_dotenv()  # copies .env into os.environ; real env vars win
+    # Read .env from the folder the bot is started in (systemd: WorkingDirectory).
+    # Values already set in the real environment win.
+    load_dotenv(find_dotenv(usecwd=True))
 
     token = os.environ.get("DISCORD_TOKEN", "").strip()
     if not token:

@@ -75,7 +75,10 @@ class KrillionBot(discord.Client):
 
         # Only the puzzle of the day it was posted counts (New York midnight
         # switch). Uses the message's own time, so /sync of old days still works.
-        posted_day_puzzle = current_puzzle_number(message.created_at)
+        try:
+            posted_day_puzzle = current_puzzle_number(message.created_at)
+        except ValueError:
+            posted_day_puzzle = 0  # posted before Krillion #1 existed
         if result.puzzle_number != posted_day_puzzle:
             log.debug(
                 "Ignored #%d from %s: today is #%d",

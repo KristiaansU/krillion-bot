@@ -26,6 +26,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: big simulations (skip with -m 'not slow')"]
 
 [tool.ruff]
 line-length = 88

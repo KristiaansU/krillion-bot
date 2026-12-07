@@ -144,3 +144,8 @@ def test_missing_reaction_permission_is_only_a_warning(bot, caplog):
     asyncio.run(bot.on_message(msg))  # must not raise
     assert bot.storage.scores_for_puzzle(143)[0].score == 385
     assert any(r.levelname == "WARNING" for r in caplog.records)
+
+
+def test_paste_posted_before_krillion_existed_is_wrong_day(bot):
+    before_launch = datetime(2026, 7, 1, 12, tzinfo=UTC)
+    assert bot.capture(message(PASTE, created_at=before_launch)) == "wrong_day"

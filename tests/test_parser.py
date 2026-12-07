@@ -8,6 +8,7 @@ VALID = "Krillion #143 🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟"
 
 # --- Happy path -------------------------------------------------------------
 
+
 def test_parses_a_valid_paste():
     result = parse_result(VALID)
     assert result == KrillionResult(
@@ -43,10 +44,23 @@ def test_windows_line_endings():
     assert result.score == 380
 
 
-def test_text_around_the_paste_skips_parsing():
-    text = "ugh, the fish one got me\n" + VALID + "\nkrillion.io"
-    result = parse_result(text)
-    assert result is None
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ugh, the fish one got me\n" + VALID,
+        VALID + "\nkrillion.io",
+        "ugh, the fish one got me\n" + VALID + "\nkrillion.io",
+        "morning!\n\n" + VALID + "\n\nbeat that",
+    ],
+)
+def test_finds_the_paste_inside_chat_text(text):
+    # People often add a comment in the same message; we still want the score.
+    assert parse_result(text) == parse_result(VALID)
+
+
+def test_header_must_start_a_line():
+    # "Krillion #" in the middle of a sentence is just chat, not a paste.
+    assert parse_result("did you see Krillion #143 🦐 today?") is None
 
 
 def test_emojis_separated_by_spaces():
@@ -56,6 +70,7 @@ def test_emojis_separated_by_spaces():
 
 
 # --- Not a Krillion message at all -> None -----------------------------------
+
 
 @pytest.mark.parametrize(
     "text",
@@ -72,6 +87,7 @@ def test_ordinary_chat_returns_none(text):
 
 # --- Looks like Krillion but broken -> InvalidResultError ---------------------
 
+
 @pytest.mark.parametrize(
     "text, why",
     [
@@ -82,6 +98,16 @@ def test_ordinary_chat_returns_none(text):
         ("Krillion #143 🦐\n\n🌟🦑🏮🫧⬛🐟🌟", "missing score line"),
         ("Krillion #143 🦐\nlots\n\n🌟🦑🏮🫧⬛🐟🌟", "score isn't a number"),
         ("Krillion #143 🦐\n380", "no emoji line"),
+        ("Krillion #143🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "no space before shrimp"),
+        ("Krillion #143\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "no shrimp"),
+        ("Krillion #1_43 🦐\n380\n\n🌟🦑🏮🫧⬛🐟🌟", "underscore in puzzle number"),
+        ("Krillion #143 🦐\n+380\n\n🌟🦑🏮🫧⬛🐟🌟", "score with plus sign"),
+        ("Krillion #143 🦐\n٣٨٠\n\n🌟🦑🏮🫧⬛🐟🌟", "non-ASCII digits"),
+        ("Krillion #143 🦐\n380\noops\n🌟🦑🏮🫧⬛🐟🌟", "third line not blank"),
+        (
+            "nice one\nKrillion #143 🦐\n390\n\n🌟🦑🏮🫧⬛🐟🌟\nlol",
+            "broken paste inside chat",
+        ),
     ],
 )
 def test_broken_paste_raises(text, why):

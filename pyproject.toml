@@ -5,11 +5,15 @@ description = "Discord bot that collects Krillion results pasted in chat and bui
 requires-python = ">=3.11"
 dependencies = [
     "discord.py>=2.7,<3",
+    # Windows has no system time zone database, so zoneinfo needs this package.
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9",
+    "ruff>=0.17",
+    "mypy>=2.4",
 ]
 
 [build-system]
@@ -21,3 +25,13 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

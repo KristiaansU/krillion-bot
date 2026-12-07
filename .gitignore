@@ -6,6 +6,9 @@ __pycache__/
 *.sqlite3
 *.db
 .idea/
+/docs/
 .env.*
 !.env.example
 *.pyc
+.mypy_cache/
+.ruff_cache/

@@ -1,10 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from krillion_bot.puzzle_day import current_puzzle_number, puzzle_date
-
-UTC = timezone.utc
 
 
 def test_first_puzzle_date():
@@ -38,3 +37,49 @@ def test_round_trip():
 def test_naive_datetime_is_rejected():
     with pytest.raises(ValueError):
         current_puzzle_number(datetime(2026, 12, 6, 12, 0))
+
+
+# --- Added in review ----------------------------------------------------------
+
+
+def test_before_first_puzzle_raises():
+    # 16 Jul 03:59 UTC is still 15 Jul in New York, so there is no puzzle yet.
+    with pytest.raises(ValueError):
+        current_puzzle_number(datetime(2026, 7, 16, 3, 59, tzinfo=UTC))
+
+
+def test_first_puzzle_starts_at_0400_utc():
+    assert current_puzzle_number(datetime(2026, 7, 16, 4, 0, tzinfo=UTC)) == 1
+
+
+def test_fall_back_day():
+    # DST ends 1 Nov 2026 at 02:00 local. That midnight is still EDT (04:00 UTC),
+    # but the next one is EST (05:00 UTC).
+    n = (date(2026, 11, 1) - date(2026, 7, 15)).days  # 109
+    assert current_puzzle_number(datetime(2026, 11, 1, 3, 59, tzinfo=UTC)) == n - 1
+    assert current_puzzle_number(datetime(2026, 11, 1, 4, 0, tzinfo=UTC)) == n
+    assert current_puzzle_number(datetime(2026, 11, 2, 4, 59, tzinfo=UTC)) == n
+    assert current_puzzle_number(datetime(2026, 11, 2, 5, 0, tzinfo=UTC)) == n + 1
+
+
+def test_spring_forward_day():
+    # DST starts 14 Mar 2027. That midnight is still EST (05:00 UTC),
+    # the next one is EDT (04:00 UTC).
+    n = (date(2027, 3, 14) - date(2026, 7, 15)).days
+    assert current_puzzle_number(datetime(2027, 3, 14, 4, 59, tzinfo=UTC)) == n - 1
+    assert current_puzzle_number(datetime(2027, 3, 14, 5, 0, tzinfo=UTC)) == n
+    assert current_puzzle_number(datetime(2027, 3, 15, 3, 59, tzinfo=UTC)) == n
+    assert current_puzzle_number(datetime(2027, 3, 15, 4, 0, tzinfo=UTC)) == n + 1
+
+
+def test_non_utc_aware_datetime():
+    # Discord gives UTC, but any aware datetime should work, e.g. Riga time.
+    riga = ZoneInfo("Europe/Riga")  # UTC+2 in winter
+    assert current_puzzle_number(datetime(2026, 12, 6, 6, 59, tzinfo=riga)) == 143
+    assert current_puzzle_number(datetime(2026, 12, 6, 7, 0, tzinfo=riga)) == 144
+
+
+@pytest.mark.parametrize("n", [0, -1])
+def test_puzzle_date_rejects_numbers_below_one(n):
+    with pytest.raises(ValueError):
+        puzzle_date(n)

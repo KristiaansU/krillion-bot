@@ -30,7 +30,6 @@ ANSWERS_PER_PUZZLE = 7
 
 
 class InvalidResultError(ValueError):
-    print(f"Invalid text: {ValueError}")
     """The message looks like a Krillion paste, but it doesn't add up."""
 
 
@@ -47,6 +46,10 @@ INVISIBLE_CHAR = "️"
 # Regex to check header
 HEADER_RE = re.compile(r"Krillion #(?P<number>[0-9]+) 🦐")
 
+# Header start of where the puzzle results are parsed
+HEADER_START = "Krillion #"
+
+
 def parse_result(text: str) -> KrillionResult | None:
     """Parse one Discord message.
     text = "Krillion #1 🦐\n700\n\n🌟🌟🌟🌟🌟🌟🌟"
@@ -61,13 +64,19 @@ def parse_result(text: str) -> KrillionResult | None:
         match the emoji sum, missing score line, ...).
     """
 
-    if not text.startswith("Krillion #"):
+    text = text.strip().replace(INVISIBLE_CHAR, "")
+    lines = [line.strip() for line in text.splitlines()]
+
+    start = next(
+        (i for i, line in enumerate(lines) if line.startswith(HEADER_START)),
+        None,
+    )
+    if start is None:
         return None
 
-    text = text.replace(INVISIBLE_CHAR, "")
-    lines = [line.strip() for line in text.strip().splitlines()]
+    result_lines = lines[start: start + 4]
 
-    match lines:
+    match result_lines:
         case [header, score_raw, "", emojisRaw]:
             if HEADER_RE.fullmatch(header) is None:
                 raise InvalidResultError(f"Bad header: {header!r}")

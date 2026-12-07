@@ -34,11 +34,7 @@ def day_title(puzzle_number: int) -> str:
 
 
 def day_lines(scores: list[MemberScore]) -> str:
-    """Leaderboard for one puzzle, highest score first.
-
-    The emoji row comes before the name: it is always 7 emojis wide, so the
-    scores and names line up in a column, also on a phone.
-    """
+    """Leaderboard for one puzzle, highest score first."""
     if not scores:
         return "No results yet."
 
@@ -47,7 +43,8 @@ def day_lines(scores: list[MemberScore]) -> str:
     lines = []
     for rank, entry in zip(places, ordered, strict=True):
         lines.append(
-            f"{place_label(rank)} {entry.emojis} **{entry.score}** {entry.member_name}"
+            f"{place_label(rank)} **{entry.score}** · {entry.member_name} · "
+            f"{entry.emojis}"
         )
     return "\n".join(lines)
 

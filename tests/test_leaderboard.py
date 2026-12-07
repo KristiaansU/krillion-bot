@@ -35,19 +35,19 @@ def test_day_lines_medals_scores_and_emojis():
         [score(ANNA, 100), score(BEN, 300), score(CARL, 200), score(DORA, 50)]
     )
     assert text.splitlines() == [
-        f"🥇 {ROW} **300** Ben",
-        f"🥈 {ROW} **200** Carl",
-        f"🥉 {ROW} **100** Anna",
-        f"4. {ROW} **50** Dora",
+        f"🥇 **300** · Ben · {ROW}",
+        f"🥈 **200** · Carl · {ROW}",
+        f"🥉 **100** · Anna · {ROW}",
+        f"4. **50** · Dora · {ROW}",
     ]
 
 
 def test_day_lines_ties_share_a_medal():
     text = day_lines([score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
     assert text.splitlines() == [
-        f"🥇 {ROW} **500** Ben",
-        f"🥇 {ROW} **500** Carl",
-        f"🥉 {ROW} **300** Anna",
+        f"🥇 **500** · Ben · {ROW}",
+        f"🥇 **500** · Carl · {ROW}",
+        f"🥉 **300** · Anna · {ROW}",
     ]
 
 

@@ -149,3 +149,14 @@ def test_missing_reaction_permission_is_only_a_warning(bot, caplog):
 def test_paste_posted_before_krillion_existed_is_wrong_day(bot):
     before_launch = datetime(2026, 7, 1, 12, tzinfo=UTC)
     assert bot.capture(message(PASTE, created_at=before_launch)) == "wrong_day"
+
+
+def test_rescan_flag_is_used_once(tmp_path):
+    from krillion_bot.bot import take_rescan_flag
+
+    flag = tmp_path / "RESCAN_ON_NEXT_START"
+    assert not take_rescan_flag(flag)
+    flag.touch()
+    assert take_rescan_flag(flag)
+    assert not flag.exists()
+    assert not take_rescan_flag(flag)

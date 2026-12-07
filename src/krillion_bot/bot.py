@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Literal
 
 import discord
@@ -21,6 +22,9 @@ from krillion_bot.storage import Storage
 log = logging.getLogger("krillion_bot")
 
 SYNC_DAYS = 7
+# If this file exists in the working folder at startup, do one full history
+# scan and delete it (deploy/reset-db.sh --rescan creates it).
+RESCAN_FLAG = Path("RESCAN_ON_NEXT_START")
 EMBED_COLOUR = discord.Colour(0xF4A6A0)  # shrimp pink
 
 # What capture() did with a paste, and the reaction a live post gets for it.
@@ -150,7 +154,7 @@ class KrillionBot(discord.Client):
 
         for guild in self.guilds:
             await self.register_commands(guild)
-        if self.config.full_scan_on_startup:
+        if self.config.full_scan_on_startup or take_rescan_flag():
             await self.scan_history(after=None)
 
     async def on_guild_join(self, guild: discord.Guild) -> None:
@@ -230,6 +234,15 @@ class KrillionBot(discord.Client):
             await interaction.followup.send(
                 f"Synced the last {SYNC_DAYS} days: {new} new results."
             )
+
+
+def take_rescan_flag(flag: Path = RESCAN_FLAG) -> bool:
+    """True (and remove the flag file) if a one-off full scan was requested."""
+    if not flag.exists():
+        return False
+    flag.unlink()
+    log.info("Found %s: running a one-off full history scan", flag)
+    return True
 
 
 def run(config: Config) -> None:

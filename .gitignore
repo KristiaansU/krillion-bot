@@ -12,3 +12,4 @@ __pycache__/
 *.pyc
 .mypy_cache/
 .ruff_cache/
+RESCAN_ON_NEXT_START

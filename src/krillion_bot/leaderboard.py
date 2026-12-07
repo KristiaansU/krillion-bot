@@ -11,35 +11,19 @@ from krillion_bot.storage import MemberScore
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
 
-# Discord's font isn't monospaced, so rows only line up if the parts that
-# change in width sit inside an `inline code` box (monospaced). The place label
-# is outside it, so it's padded to about the width of a medal plus a space.
-# The figure space (as wide as a digit) after "4." also stops Discord from
-# turning the line into a numbered list.
+# A medal emoji is wider than "4." in Discord's font. A figure space (as wide
+# as a digit) after the number makes up most of the difference, and because it
+# isn't a normal space Discord doesn't turn "4." into a numbered list.
 FIGURE_SPACE = "\u2007"
-# Padding inside the code box. A no-break space, because Discord may trim
-# ordinary spaces at the end of inline code.
-PAD = "\u00a0"
-MAX_NAME = 14  # longer nicknames are shortened so rows don't wrap
 
 
 def place_label(rank: int) -> str:
-    """🥇 🥈 🥉 for the podium, then "4." "5." ... roughly centred in the
-    same width. Includes the gap before the next column."""
+    """🥇 🥈 🥉 for the podium, then "4." "5." ... padded to about the same width."""
     if rank in MEDALS:
-        return f"{MEDALS[rank]} "
+        return MEDALS[rank]
     if rank < 10:
-        return f" {rank}.{FIGURE_SPACE}"
-    return f"{rank}. "
-
-
-def short_name(name: str) -> str:
-    """Nickname cut to MAX_NAME characters, without backticks (they'd end
-    the code box)."""
-    name = name.replace("`", "'")
-    if len(name) > MAX_NAME:
-        return name[: MAX_NAME - 1] + "…"
-    return name
+        return f"{rank}.{FIGURE_SPACE}"
+    return f"{rank}."
 
 
 def ranks(values: list[Fraction]) -> list[int]:
@@ -66,14 +50,12 @@ def day_lines(scores: list[MemberScore]) -> str:
 
     ordered = sorted(scores, key=lambda s: (-s.score, s.member_name.lower()))
     places = ranks([Fraction(s.score) for s in ordered])
-    names = [short_name(entry.member_name) for entry in ordered]
-    name_width = max(len(name) for name in names)
-    score_width = max(len(str(entry.score)) for entry in ordered)
     lines = []
-    for rank, entry, name in zip(places, ordered, names, strict=True):
-        score = str(entry.score).rjust(score_width, PAD)
-        cell = f"{score}{PAD}{PAD}{name.ljust(name_width, PAD)}"
-        lines.append(f"{place_label(rank)}`{cell}` {entry.emojis}")
+    for rank, entry in zip(places, ordered, strict=True):
+        lines.append(
+            f"{place_label(rank)} **{entry.score}** · {entry.member_name} · "
+            f"{entry.emojis}"
+        )
     return "\n".join(lines)
 
 
@@ -133,7 +115,7 @@ def summary_lines(all_scores: dict[int, list[MemberScore]]) -> str:
             else:
                 days.append(f"#{puzzle_number} ({format_fraction(share)})")
         lines.append(
-            f"{place_label(rank)}**{format_fraction(member.wins)}** "
+            f"{place_label(rank)} **{format_fraction(member.wins)}** "
             f"{member.member_name} · {', '.join(days)}"
         )
     return "\n".join(lines)

@@ -34,21 +34,37 @@ def test_day_lines_medals_scores_and_emojis():
     text = day_lines(
         [score(ANNA, 100), score(BEN, 300), score(CARL, 200), score(DORA, 50)]
     )
-    assert text.splitlines() == [
-        f"🥇 **300** · Ben · {ROW}",
-        f"🥈 **200** · Carl · {ROW}",
-        f"🥉 **100** · Anna · {ROW}",
-        f"4.\u2007 **50** · Dora · {ROW}",
+    # Scores right-aligned and names padded inside a code box (_ = no-break space).
+    assert text.replace("\u00a0", "_").splitlines() == [
+        f"🥇 `300__Ben_` {ROW}",
+        f"🥈 `200__Carl` {ROW}",
+        f"🥉 `100__Anna` {ROW}",
+        f" 4.\u2007`_50__Dora` {ROW}",
     ]
 
 
 def test_day_lines_ties_share_a_medal():
     text = day_lines([score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
-    assert text.splitlines() == [
-        f"🥇 **500** · Ben · {ROW}",
-        f"🥇 **500** · Carl · {ROW}",
-        f"🥉 **300** · Anna · {ROW}",
+    assert text.replace("\u00a0", "_").splitlines() == [
+        f"🥇 `500__Ben_` {ROW}",
+        f"🥇 `500__Carl` {ROW}",
+        f"🥉 `300__Anna` {ROW}",
     ]
+
+
+def test_long_names_are_shortened_and_backticks_removed():
+    from krillion_bot.leaderboard import short_name
+
+    assert short_name("a_really_long_nickname") == "a_really_long…"
+    assert short_name("we`ird") == "we'ird"
+    assert short_name("lew") == "lew"
+
+
+def test_code_boxes_have_the_same_width_on_every_row():
+    long = MemberScore(5, "a_really_long_nickname", 85, ROW)
+    text = day_lines([score(ANNA, 700), score(BEN, 5), long])
+    boxes = [line.split("`")[1] for line in text.splitlines()]
+    assert len({len(box) for box in boxes}) == 1
 
 
 def test_day_lines_empty():
@@ -106,11 +122,11 @@ def test_place_labels():
     from krillion_bot.leaderboard import place_label
 
     assert [place_label(n) for n in (1, 2, 3, 4, 9, 10, 23)] == [
-        "🥇",
-        "🥈",
-        "🥉",
-        "4.\u2007",
-        "9.\u2007",
-        "10.",
-        "23.",
+        "🥇 ",
+        "🥈 ",
+        "🥉 ",
+        " 4.\u2007",
+        " 9.\u2007",
+        "10. ",
+        "23. ",
     ]

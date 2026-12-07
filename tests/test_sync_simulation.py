@@ -266,3 +266,15 @@ def test_several_channels_are_all_scanned(tmp_path):
     asyncio.run(bot.scan_history(after=None))
     assert stored_results(bot) == expected_results(messages, kinds, after=None)
     assert [c.history_calls for c in channels] == [1, 1]
+
+
+def test_scan_logs_each_paste_and_a_summary(caplog):
+    caplog.set_level("DEBUG", logger="krillion_bot")
+    messages, kinds = build_server(seed=5, members=5, puzzles=range(10, 13))
+    bot = make_bot(":memory:", [FakeChannel("general", messages)])
+    asyncio.run(bot.scan_history(after=None))
+
+    lines = [r.getMessage() for r in caplog.records]
+    captured = [line for line in lines if line.startswith("Captured #")]
+    assert len(captured) == len(expected_results(messages, kinds, after=None))
+    assert lines[-1].startswith(f"Scan done: {len(captured)} added")

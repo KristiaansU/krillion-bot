@@ -124,18 +124,30 @@ class KrillionBot(discord.Client):
         return channels
 
     async def scan_history(self, after: datetime | None) -> int:
-        """Read old messages in every readable channel. Returns how many were new."""
-        new = 0
+        """Read old messages in every readable channel. Returns how many were new.
+
+        Each paste is logged by capture() at debug level, the same as live
+        messages; the totals are logged at the end.
+        """
+        counts = {"saved": 0, "duplicate": 0, "wrong_day": 0}
+        start = "the beginning" if after is None else f"{after:%Y-%m-%d %H:%M} UTC"
         for channel in self.readable_channels():
+            log.info("Scanning #%s from %s", channel.name, start)
             async for message in channel.history(
                 limit=None, after=after, oldest_first=True
             ):
                 # No reactions here: old messages shouldn't get new reactions.
-                if self.capture(message) == "saved":
-                    new += 1
-            log.info("Scanned #%s (after=%s)", channel.name, after)
-        log.info("Scan done: %d new results", new)
-        return new
+                outcome = self.capture(message)
+                if outcome is not None:
+                    counts[outcome] += 1
+        log.info(
+            "Scan done: %d added, %d ignored (already had that day), "
+            "%d ignored (not that day's puzzle)",
+            counts["saved"],
+            counts["duplicate"],
+            counts["wrong_day"],
+        )
+        return counts["saved"]
 
     # --- Discord events ----------------------------------------------------
 

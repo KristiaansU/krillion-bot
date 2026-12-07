@@ -13,7 +13,9 @@ MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
 # Places 4-10 get keycap emojis so they're as wide as the medals.
 KEYCAPS = {n: f"{n}\ufe0f\u20e3" for n in range(4, 10)} | {10: "🔟"}
-# A figure space is as wide as a digit, so "**_50**" is as wide as "**300**".
+# Discord's font isn't monospaced, so padding with spaces only lines rows up
+# roughly. A figure space (as wide as a digit) is used because Discord doesn't
+# squash it the way it can squash runs of normal spaces.
 FIGURE_SPACE = "\u2007"
 
 
@@ -50,16 +52,13 @@ def day_lines(scores: list[MemberScore]) -> str:
 
     ordered = sorted(scores, key=lambda s: (-s.score, s.member_name.lower()))
     places = ranks([Fraction(s.score) for s in ordered])
-    # Emojis before the name: every emoji row has the same width, so the
-    # names after it start in the same place. Short scores are padded so the
-    # emoji rows start in the same place too.
+    name_width = max(len(entry.member_name) for entry in ordered)
     score_width = max(len(str(entry.score)) for entry in ordered)
     lines = []
     for rank, entry in zip(places, ordered, strict=True):
         score = str(entry.score).rjust(score_width, FIGURE_SPACE)
-        lines.append(
-            f"{place_label(rank)} **{score}** {entry.emojis} {entry.member_name}"
-        )
+        name = entry.member_name.ljust(name_width, FIGURE_SPACE)
+        lines.append(f"{place_label(rank)} **{score}** · {name} · {entry.emojis}")
     return "\n".join(lines)
 
 

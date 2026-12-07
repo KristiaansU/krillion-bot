@@ -34,21 +34,21 @@ def test_day_lines_medals_scores_and_emojis():
     text = day_lines(
         [score(ANNA, 100), score(BEN, 300), score(CARL, 200), score(DORA, 50)]
     )
-    # Short scores padded with figure spaces (shown as _ here).
+    # Names and scores padded with figure spaces (shown as _ here).
     assert text.replace("\u2007", "_").splitlines() == [
-        f"🥇 **300** {ROW} Ben",
-        f"🥈 **200** {ROW} Carl",
-        f"🥉 **100** {ROW} Anna",
-        f"4\ufe0f\u20e3 **_50** {ROW} Dora",
+        f"🥇 **300** · Ben_ · {ROW}",
+        f"🥈 **200** · Carl · {ROW}",
+        f"🥉 **100** · Anna · {ROW}",
+        f"4\ufe0f\u20e3 **_50** · Dora · {ROW}",
     ]
 
 
 def test_day_lines_ties_share_a_medal():
     text = day_lines([score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
     assert text.replace("\u2007", "_").splitlines() == [
-        f"🥇 **500** {ROW} Ben",
-        f"🥇 **500** {ROW} Carl",
-        f"🥉 **300** {ROW} Anna",
+        f"🥇 **500** · Ben_ · {ROW}",
+        f"🥇 **500** · Carl · {ROW}",
+        f"🥉 **300** · Anna · {ROW}",
     ]
 
 

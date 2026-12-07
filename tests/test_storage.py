@@ -20,35 +20,59 @@ def add(storage, message_id, member_id, puzzle, score, emojis, name="Anna"):
     return storage.add_post(message_id, member_id, name, puzzle, score, emojis, WHEN)
 
 
+def anna(score, emojis, name="Anna"):
+    return MemberScore(10, name, score, "".join(emojis))
+
+
 def test_stores_and_reads_back(storage):
     assert add(storage, 1, 10, 143, 700, STARS)
-    assert storage.scores_for_puzzle(143) == [MemberScore(10, "Anna", 700)]
+    assert storage.scores_for_puzzle(143) == [anna(700, STARS)]
 
 
 def test_same_message_twice_is_stored_once(storage):
-    assert add(storage, 1, 10, 143, 700, STARS)
+    add(storage, 1, 10, 143, 700, STARS)
     assert not add(storage, 1, 10, 143, 700, STARS)
     assert len(storage.scores_for_puzzle(143)) == 1
 
 
-def test_same_result_posted_twice_counts_once(storage):
+def row_count(storage):
+    return storage.conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
+
+
+def test_later_post_same_day_is_ignored(storage):
     add(storage, 1, 10, 143, 700, STARS)
-    add(storage, 2, 10, 143, 700, STARS)
-    assert storage.scores_for_puzzle(143) == [MemberScore(10, "Anna", 700)]
+    assert not add(storage, 2, 10, 143, 700, STARS)  # same result again
+    assert not add(storage, 3, 10, 143, 0, BLACKS)  # different result
+    assert storage.scores_for_puzzle(143) == [anna(700, STARS)]
+    assert row_count(storage) == 1
 
 
-def test_contradicting_posts_are_all_skipped(storage):
+def test_older_post_found_later_replaces_newer(storage):
+    # /sync can find a member's first post after a later one was captured live.
+    add(storage, 5, 10, 143, 0, BLACKS)
+    assert add(storage, 2, 10, 143, 700, STARS)
+    assert storage.scores_for_puzzle(143) == [anna(700, STARS)]
+    assert row_count(storage) == 1
+
+
+def test_other_members_are_independent(storage):
     add(storage, 1, 10, 143, 700, STARS)
-    add(storage, 2, 10, 143, 0, BLACKS)
-    add(storage, 3, 20, 143, 0, BLACKS, name="Ben")
-    assert storage.scores_for_puzzle(143) == [MemberScore(20, "Ben", 0)]
+    assert add(storage, 2, 20, 143, 0, BLACKS, name="Ben")
+    assert len(storage.scores_for_puzzle(143)) == 2
 
 
-def test_contradiction_only_affects_that_puzzle(storage):
+def test_same_result_on_another_day_is_stored(storage):
     add(storage, 1, 10, 143, 700, STARS)
-    add(storage, 2, 10, 143, 0, BLACKS)
-    add(storage, 3, 10, 144, 700, STARS)
-    assert storage.all_scores() == {144: [MemberScore(10, "Anna", 700)]}
+    assert add(storage, 2, 10, 144, 700, STARS)
+
+
+def test_old_database_with_several_posts_uses_the_first(storage):
+    for message_id, score, emojis in [(1, 700, STARS), (2, 0, BLACKS)]:
+        storage.conn.execute(
+            "INSERT INTO posts VALUES (?, 10, 'Anna', 143, ?, ?, '')",
+            (message_id, score, "".join(emojis)),
+        )
+    assert storage.scores_for_puzzle(143) == [anna(700, STARS)]
 
 
 def test_newest_display_name_is_used(storage):
@@ -68,5 +92,5 @@ def test_data_survives_reopening(tmp_path):
     first.close()
 
     second = Storage(path)
-    assert second.scores_for_puzzle(143) == [MemberScore(10, "Anna", 700)]
+    assert second.scores_for_puzzle(143) == [anna(700, STARS)]
     second.close()

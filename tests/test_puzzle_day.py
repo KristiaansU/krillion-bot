@@ -83,3 +83,11 @@ def test_non_utc_aware_datetime():
 def test_puzzle_date_rejects_numbers_below_one(n):
     with pytest.raises(ValueError):
         puzzle_date(n)
+
+
+def test_puzzle_number_for_date():
+    from krillion_bot.puzzle_day import puzzle_number_for
+
+    assert puzzle_number_for(date(2026, 12, 5)) == 143
+    with pytest.raises(ValueError):
+        puzzle_number_for(date(2026, 7, 15))

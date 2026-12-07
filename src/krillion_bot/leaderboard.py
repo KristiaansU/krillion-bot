@@ -5,23 +5,50 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from krillion_bot.puzzle_day import puzzle_date
 from krillion_bot.storage import MemberScore
 
+MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
-def today_lines(puzzle_number: int, scores: list[MemberScore]) -> str:
-    """Leaderboard for one puzzle, highest score first."""
+
+def place_label(rank: int) -> str:
+    """🥇 🥈 🥉 for the podium, then "4." "5." ..."""
+    return MEDALS.get(rank, f"{rank}.")
+
+
+def ranks(values: list[Fraction]) -> list[int]:
+    """Ranks for values sorted high to low; equal values share a rank (1, 1, 3)."""
+    result: list[int] = []
+    for position, value in enumerate(values, start=1):
+        if position > 1 and value == values[position - 2]:
+            result.append(result[-1])
+        else:
+            result.append(position)
+    return result
+
+
+def day_title(puzzle_number: int) -> str:
+    """'Krillion #143 · Sat 5 Dec 2026'."""
+    day = puzzle_date(puzzle_number)
+    return f"Krillion #{puzzle_number} · {day:%a} {day.day} {day:%b %Y}"
+
+
+def day_lines(scores: list[MemberScore]) -> str:
+    """Leaderboard for one puzzle, highest score first.
+
+    The emoji row comes before the name: it is always 7 emojis wide, so the
+    scores and names line up in a column, also on a phone.
+    """
     if not scores:
-        return f"No results for Krillion #{puzzle_number} yet."
+        return "No results yet."
 
     ordered = sorted(scores, key=lambda s: (-s.score, s.member_name.lower()))
-    lines = [f"**Krillion #{puzzle_number}**"]
-    rank = 0
-    previous_score = None
-    for position, entry in enumerate(ordered, start=1):
-        if entry.score != previous_score:
-            rank = position  # equal scores share a rank: 1, 2, 2, 4
-            previous_score = entry.score
-        lines.append(f"{rank}. {entry.member_name}: {entry.score}")
+    places = ranks([Fraction(s.score) for s in ordered])
+    lines = []
+    for rank, entry in zip(places, ordered, strict=True):
+        lines.append(
+            f"{place_label(rank)} {entry.emojis} **{entry.score}** {entry.member_name}"
+        )
     return "\n".join(lines)
 
 
@@ -71,8 +98,9 @@ def summary_lines(all_scores: dict[int, list[MemberScore]]) -> str:
         return "No results stored yet."
 
     ordered = sorted(totals.values(), key=lambda m: (-m.wins, m.member_name.lower()))
-    lines = ["**Krillion wins**"]
-    for member in ordered:
+    places = ranks([m.wins for m in ordered])
+    lines = []
+    for rank, member in zip(places, ordered, strict=True):
         days = []
         for puzzle_number, share in member.days:
             if share == 1:
@@ -80,6 +108,7 @@ def summary_lines(all_scores: dict[int, list[MemberScore]]) -> str:
             else:
                 days.append(f"#{puzzle_number} ({format_fraction(share)})")
         lines.append(
-            f"{member.member_name}: {format_fraction(member.wins)} ({', '.join(days)})"
+            f"{place_label(rank)} **{format_fraction(member.wins)}** "
+            f"{member.member_name} · {', '.join(days)}"
         )
     return "\n".join(lines)

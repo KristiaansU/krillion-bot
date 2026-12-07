@@ -2,34 +2,57 @@ from fractions import Fraction
 
 from krillion_bot.leaderboard import (
     count_wins,
+    day_lines,
+    day_title,
     format_fraction,
+    ranks,
     summary_lines,
-    today_lines,
 )
 from krillion_bot.storage import MemberScore
 
 ANNA = 1
 BEN = 2
 CARL = 3
+DORA = 4
+NAMES = {ANNA: "Anna", BEN: "Ben", CARL: "Carl", DORA: "Dora"}
+ROW = "🏮⬛🐟⬛🫧🦑🦑"
 
 
-def score(member_id, value):
-    names = {ANNA: "Anna", BEN: "Ben", CARL: "Carl"}
-    return MemberScore(member_id, names[member_id], value)
+def score(member_id, value, emojis=ROW):
+    return MemberScore(member_id, NAMES[member_id], value, emojis)
 
 
-def test_today_sorted_highest_first_with_shared_ranks():
-    text = today_lines(143, [score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
+def test_title_has_number_and_date():
+    assert day_title(143) == "Krillion #143 · Sat 5 Dec 2026"
+
+
+def test_ranks_share_places_on_ties():
+    assert ranks([Fraction(5), Fraction(5), Fraction(3), Fraction(1)]) == [1, 1, 3, 4]
+
+
+def test_day_lines_medals_scores_and_emojis():
+    text = day_lines(
+        [score(ANNA, 100), score(BEN, 300), score(CARL, 200), score(DORA, 50)]
+    )
     assert text.splitlines() == [
-        "**Krillion #143**",
-        "1. Ben: 500",
-        "1. Carl: 500",
-        "3. Anna: 300",
+        f"🥇 {ROW} **300** Ben",
+        f"🥈 {ROW} **200** Carl",
+        f"🥉 {ROW} **100** Anna",
+        f"4. {ROW} **50** Dora",
     ]
 
 
-def test_today_empty():
-    assert today_lines(143, []) == "No results for Krillion #143 yet."
+def test_day_lines_ties_share_a_medal():
+    text = day_lines([score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
+    assert text.splitlines() == [
+        f"🥇 {ROW} **500** Ben",
+        f"🥇 {ROW} **500** Carl",
+        f"🥉 {ROW} **300** Anna",
+    ]
+
+
+def test_day_lines_empty():
+    assert day_lines([]) == "No results yet."
 
 
 def test_single_winner_gets_one_win():
@@ -70,9 +93,8 @@ def test_summary_text():
         }
     )
     assert text.splitlines() == [
-        "**Krillion wins**",
-        "Anna: 1 1/2 (#143 (1/2), #144)",
-        "Ben: 1/2 (#143 (1/2))",
+        "🥇 **1 1/2** Anna · #143 (1/2), #144",
+        "🥈 **1/2** Ben · #143 (1/2)",
     ]
 
 

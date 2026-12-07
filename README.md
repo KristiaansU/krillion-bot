@@ -23,13 +23,17 @@ python -m krillion_bot
 
 ## Commands
 
-- `/krillion`: today's leaderboard, highest score first.
-- `/krillion view:summary`: wins per member and which puzzles; ties split the win.
+- `/krillion`: today's leaderboard, highest score first, with medals and each
+  player's emoji row.
+- `/krillion day:<day>`: another day. `<day>` can be `143`, `05.12.2026`,
+  `05-12-2026`, `05.12` (this year), `yesterday`, `3 days ago` or `last week`.
+- `/krillion day:summary`: wins per member and which puzzles; ties split the win.
 - `/sync`: re-read the last 7 days in every channel the bot can read.
 
 New pastes are captured silently in any channel the bot can read; Discord
 channel permissions decide which (give it #general only). Set `DEBUG=true` to
-log every captured or skipped paste.
+log every captured or skipped paste. Each member's first post of a day counts;
+later posts for that day are ignored.
 
 ## Deploy
 

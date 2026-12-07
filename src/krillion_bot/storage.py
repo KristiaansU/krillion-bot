@@ -1,10 +1,9 @@
 """SQLite storage for captured Krillion results.
 
-Every valid paste is stored as one row, keyed by the Discord message id, so
-capturing the same message twice (live and again during /sync) is harmless.
-
-Scores are read back per member per puzzle. If one member posted different
-results for the same puzzle, all of their posts for that puzzle are ignored.
+Each member has at most one result per puzzle: the first one they posted.
+Later posts for the same puzzle are ignored, whatever they say. Discord
+message ids grow over time, so "first" means "lowest message id"; that keeps
+it right even when /sync finds an older post after a newer one was captured.
 """
 
 from __future__ import annotations
@@ -32,11 +31,12 @@ class MemberScore:
     member_id: int
     member_name: str
     score: int
+    emojis: str
 
 
 class Storage:
     def __init__(self, path: str) -> None:
-        # ":memory:" gives a mock database, which the tests use.
+        # ":memory:" gives a throwaway database, which the tests use.
         self.conn = sqlite3.connect(path)
         self.conn.executescript(SCHEMA)
 
@@ -53,10 +53,28 @@ class Storage:
         emojis: tuple[str, ...],
         posted_at: datetime,
     ) -> bool:
-        """Store one post. Returns False if this message was already stored."""
+        """Store a post if it is the member's first for this puzzle.
+
+        Returns True if it was stored, False if the member already has an
+        earlier (or this same) post for this puzzle.
+        """
+        row = self.conn.execute(
+            "SELECT MIN(message_id) FROM posts "
+            "WHERE member_id = ? AND puzzle_number = ?",
+            (member_id, puzzle_number),
+        ).fetchone()
+        earliest = row[0]  # None when the member has no post for this puzzle
+        if earliest is not None and earliest <= message_id:
+            return False
+
         with self.conn:  # commits on success, rolls back on error
-            cursor = self.conn.execute(
-                "INSERT OR IGNORE INTO posts VALUES (?, ?, ?, ?, ?, ?, ?)",
+            # An older post turned up (e.g. during /sync): it replaces the newer one.
+            self.conn.execute(
+                "DELETE FROM posts WHERE member_id = ? AND puzzle_number = ?",
+                (member_id, puzzle_number),
+            )
+            self.conn.execute(
+                "INSERT INTO posts VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     message_id,
                     member_id,
@@ -67,10 +85,10 @@ class Storage:
                     posted_at.isoformat(),
                 ),
             )
-        return cursor.rowcount == 1
+        return True
 
     def scores_for_puzzle(self, puzzle_number: int) -> list[MemberScore]:
-        """Each member's score for one puzzle, skipping contradicting members."""
+        """Each member's score for one puzzle."""
         return self._scores(puzzle_number).get(puzzle_number, [])
 
     def all_scores(self) -> dict[int, list[MemberScore]]:
@@ -83,25 +101,22 @@ class Storage:
         if only_puzzle is not None:
             query += " WHERE puzzle_number = ?"
             params = (only_puzzle,)
-
-        # Group every post by (puzzle, member) and collect the distinct results.
-        results: dict[tuple[int, int], set[tuple[int, str]]] = {}
-        for puzzle, member_id, score, emojis in self.conn.execute(query, params):
-            key = (puzzle, member_id)
-            if key not in results:
-                results[key] = set()
-            results[key].add((score, emojis))
+        query += " ORDER BY message_id"
 
         names = self._latest_names()
-
+        seen: set[tuple[int, int]] = set()
         scores: dict[int, list[MemberScore]] = {}
-        for (puzzle, member_id), distinct in results.items():
-            if len(distinct) > 1:
-                continue  # contradicting posts: skip them all
-            score, _emojis = list(distinct)[0]
+        for puzzle, member_id, score, emojis in self.conn.execute(query, params):
+            # Databases from older versions may hold several posts per member
+            # and puzzle; the first one counts.
+            if (puzzle, member_id) in seen:
+                continue
+            seen.add((puzzle, member_id))
             if puzzle not in scores:
                 scores[puzzle] = []
-            scores[puzzle].append(MemberScore(member_id, names[member_id], score))
+            scores[puzzle].append(
+                MemberScore(member_id, names[member_id], score, emojis)
+            )
         return scores
 
     def _latest_names(self) -> dict[int, str]:

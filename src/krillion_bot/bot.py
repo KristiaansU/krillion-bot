@@ -5,21 +5,22 @@ from __future__ import annotations
 import logging
 import time
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 
 import discord
 from discord import app_commands
 
 from krillion_bot.config import Config
 from krillion_bot.cooldown import Cooldown
-from krillion_bot.leaderboard import summary_lines, today_lines
+from krillion_bot.day_query import DayQueryError, resolve_puzzle
+from krillion_bot.leaderboard import day_lines, day_title, summary_lines
 from krillion_bot.parser import InvalidResultError, parse_result
-from krillion_bot.puzzle_day import current_puzzle_number
+from krillion_bot.puzzle_day import today_in_new_york
 from krillion_bot.storage import Storage
 
 log = logging.getLogger("krillion_bot")
 
 SYNC_DAYS = 7
+EMBED_COLOUR = discord.Colour(0xF4A6A0)  # shrimp pink
 
 
 class KrillionBot(discord.Client):
@@ -41,7 +42,7 @@ class KrillionBot(discord.Client):
     # --- Capturing results -------------------------------------------------
 
     def capture(self, message: discord.Message) -> bool:
-        """Store a message if it holds a valid paste. Returns True if new."""
+        """Store a message if it holds a valid paste. Returns True if stored."""
         # Discord only sends us messages from channels the bot can view, so
         # channel permissions decide where results are collected.
         if message.author.bot or message.guild is None:
@@ -55,7 +56,7 @@ class KrillionBot(discord.Client):
         if result is None:
             return False
 
-        is_new = self.storage.add_post(
+        stored = self.storage.add_post(
             message_id=message.id,
             member_id=message.author.id,
             member_name=message.author.display_name,
@@ -64,14 +65,15 @@ class KrillionBot(discord.Client):
             emojis=result.emojis,
             posted_at=message.created_at,
         )
-        if is_new:
+        # Later posts for a day the member already has are ignored silently.
+        if stored:
             log.debug(
                 "Captured #%d: %s scored %d",
                 result.puzzle_number,
                 message.author.display_name,
                 result.score,
             )
-        return is_new
+        return stored
 
     def readable_channels(self) -> list[discord.TextChannel]:
         """Text channels where the bot may read the message history."""
@@ -87,7 +89,9 @@ class KrillionBot(discord.Client):
         """Read old messages in every readable channel. Returns how many were new."""
         new = 0
         for channel in self.readable_channels():
-            async for message in channel.history(limit=None, after=after):
+            async for message in channel.history(
+                limit=None, after=after, oldest_first=True
+            ):
                 if self.capture(message):
                     new += 1
             log.info("Scanned #%s (after=%s)", channel.name, after)
@@ -134,20 +138,41 @@ class KrillionBot(discord.Client):
 
     def _add_commands(self) -> None:
         @self.tree.command(name="krillion", description="Krillion leaderboard")
-        @app_commands.describe(view="today (default) or summary of wins")
+        @app_commands.describe(
+            day="143, 05.12.2026, 05.12, yesterday, 3 days ago, or summary"
+        )
         async def krillion(
-            interaction: discord.Interaction,
-            view: Literal["today", "summary"] = "today",
+            interaction: discord.Interaction, day: str = "today"
         ) -> None:
-            if await self._on_cooldown(interaction, f"krillion {view}"):
+            query = day.strip().lower()
+            if await self._on_cooldown(interaction, f"krillion {query}"):
                 return
 
-            if view == "summary":
-                text = summary_lines(self.storage.all_scores())
-            else:
-                puzzle = current_puzzle_number(datetime.now(UTC))
-                text = today_lines(puzzle, self.storage.scores_for_puzzle(puzzle))
-            await interaction.response.send_message(text)
+            if query == "summary":
+                embed = discord.Embed(
+                    title="Krillion wins 🦐",
+                    description=summary_lines(self.storage.all_scores()),
+                    colour=EMBED_COLOUR,
+                )
+                await interaction.response.send_message(embed=embed)
+                return
+
+            try:
+                puzzle = resolve_puzzle(query, today_in_new_york(datetime.now(UTC)))
+            except DayQueryError as error:
+                await interaction.response.send_message(str(error), ephemeral=True)
+                return
+
+            scores = self.storage.scores_for_puzzle(puzzle)
+            embed = discord.Embed(
+                title=day_title(puzzle) + " 🦐",
+                description=day_lines(scores),
+                colour=EMBED_COLOUR,
+            )
+            if scores:
+                plural = "player" if len(scores) == 1 else "players"
+                embed.set_footer(text=f"{len(scores)} {plural}")
+            await interaction.response.send_message(embed=embed)
 
         @self.tree.command(
             name="sync", description=f"Re-read the last {SYNC_DAYS} days of results"

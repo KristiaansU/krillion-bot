@@ -53,3 +53,8 @@ def test_ignores_chat_and_broken_pastes(bot):
 def test_same_message_twice_is_not_new(bot):
     assert bot.capture(message(PASTE))
     assert not bot.capture(message(PASTE))
+
+
+def test_repeat_of_same_result_is_not_stored(bot):
+    assert bot.capture(message(PASTE, message_id=1))
+    assert not bot.capture(message(PASTE, message_id=2))

@@ -18,14 +18,23 @@ def puzzle_date(puzzle_number: int) -> date:
     return FIRST_PUZZLE_DATE + timedelta(days=puzzle_number - 1)
 
 
-def current_puzzle_number(now: datetime) -> int:
-    """The puzzle being played at the moment `now` (must be timezone-aware)."""
+def puzzle_number_for(day: date) -> int:
+    """The puzzle played on a calendar day (New York time)."""
+    puzzle_number = (day - FIRST_PUZZLE_DATE).days + 1
+    if puzzle_number < 1:
+        raise ValueError(f"{day} is before puzzle #1")
+
+    return puzzle_number
+
+
+def today_in_new_york(now: datetime) -> date:
+    """The puzzle calendar's date at the moment `now` (must be timezone-aware)."""
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
 
-    today = now.astimezone(PUZZLE_TIMEZONE).date()
-    puzzle_number = (today - FIRST_PUZZLE_DATE).days + 1
-    if puzzle_number < 1:
-        raise ValueError(f"{now} is before puzzle #1")
+    return now.astimezone(PUZZLE_TIMEZONE).date()
 
-    return puzzle_number
+
+def current_puzzle_number(now: datetime) -> int:
+    """The puzzle being played at the moment `now` (must be timezone-aware)."""
+    return puzzle_number_for(today_in_new_york(now))

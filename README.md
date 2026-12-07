@@ -28,7 +28,10 @@ python -m krillion_bot
 - `/krillion day:<day>`: another day. `<day>` can be `143`, `05.12.2026`,
   `05-12-2026`, `05.12` (this year), `yesterday`, `3 days ago` or `last week`.
 - `/krillion day:summary`: wins per member and which puzzles; ties split the win.
-- `/sync`: re-read the last 7 days in every channel the bot can read.
+- `/sync`: re-read the last 7 days in every channel the bot can read; skips
+  messages an earlier scan already read. Once per `SYNC_COOLDOWN_HOURS` (24).
+- `/krillion-remove player:@name day:<day>` (Manage Server only): delete a
+  result for good; later posts and syncs for that day are ignored.
 - `/krillion-help`: how to use the bot (only the caller sees it).
 
 New pastes are marked with a reaction: ✅ saved, ❌ the player already has a

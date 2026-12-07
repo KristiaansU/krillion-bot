@@ -186,3 +186,67 @@ def test_help_is_only_shown_to_the_caller(bot):
     interaction = SimpleNamespace(response=SimpleNamespace(send_message=send_message))
     asyncio.run(command.callback(interaction))
     assert sent["ephemeral"] is True
+
+
+def fake_interaction(manage_guild=True):
+    sent = {}
+
+    async def send_message(content=None, **kwargs):
+        sent["content"] = content
+        sent.update(kwargs)
+
+    async def defer(**kwargs):
+        sent["deferred"] = True
+
+    async def followup_send(content=None, **kwargs):
+        sent["followup"] = content
+
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(send_message=send_message, defer=defer),
+        followup=SimpleNamespace(send=followup_send),
+        permissions=SimpleNamespace(manage_guild=manage_guild),
+        user="admin",
+    )
+    return interaction, sent
+
+
+ANNA = SimpleNamespace(id=10, display_name="Anna")
+
+
+def test_remove_command_removes_for_good(bot):
+    bot.capture(message(PASTE))
+    command = bot.tree.get_command("krillion-remove")
+    interaction, sent = fake_interaction()
+    asyncio.run(command.callback(interaction, ANNA, "143"))
+    assert sent["ephemeral"] is True
+    assert "Removed Anna's result for #143" in sent["content"]
+    assert bot.storage.scores_for_puzzle(143) == []
+    assert bot.capture(message(PASTE, message_id=2)) == "duplicate"
+
+
+def test_remove_command_needs_manage_server(bot):
+    bot.capture(message(PASTE))
+    command = bot.tree.get_command("krillion-remove")
+    interaction, sent = fake_interaction(manage_guild=False)
+    asyncio.run(command.callback(interaction, ANNA, "143"))
+    assert sent["ephemeral"] is True
+    assert len(bot.storage.scores_for_puzzle(143)) == 1
+
+
+def test_remove_command_is_hidden_from_non_admins(bot):
+    command = bot.tree.get_command("krillion-remove")
+    assert command.default_permissions.manage_guild
+    assert command.guild_only
+
+
+def test_sync_runs_once_a_day(bot):
+    command = bot.tree.get_command("sync")
+    first, sent_first = fake_interaction()
+    asyncio.run(command.callback(first))
+    assert sent_first.get("deferred") is True
+
+    second, sent_second = fake_interaction()
+    asyncio.run(command.callback(second))
+    assert sent_second["ephemeral"] is True
+    assert "Available again <t:" in sent_second["content"]
+    assert "deferred" not in sent_second

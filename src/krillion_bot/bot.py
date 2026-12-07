@@ -12,7 +12,7 @@ import discord
 from discord import app_commands
 
 from krillion_bot.config import Config
-from krillion_bot.cooldown import Cooldown
+from krillion_bot.cooldown import Cooldown, time_until_allowed
 from krillion_bot.day_query import DayQueryError, resolve_puzzle
 from krillion_bot.help_text import HELP_SECTIONS
 from krillion_bot.leaderboard import day_lines, day_title, summary_lines
@@ -127,20 +127,38 @@ class KrillionBot(discord.Client):
     async def scan_history(self, after: datetime | None) -> int:
         """Read old messages in every readable channel. Returns how many were new.
 
+        after=None is a full scan of everything. Otherwise (/sync) messages
+        that an earlier scan already read are skipped: each channel remembers
+        the time of the last message it scanned.
+
         Each paste is logged by capture() at debug level, the same as live
         messages; the totals are logged at the end.
         """
         counts = {"saved": 0, "duplicate": 0, "wrong_day": 0}
-        start = "the beginning" if after is None else f"{after:%Y-%m-%d %H:%M} UTC"
         for channel in self.readable_channels():
-            log.info("Scanning #%s from %s", channel.name, start)
+            mark_key = f"scanned_until:{channel.id}"
+            start = after
+            mark = self.storage.get_meta(mark_key)
+            if after is not None and mark is not None:
+                start = max(after, datetime.fromisoformat(mark))
+
+            log.info(
+                "Scanning #%s from %s",
+                channel.name,
+                "the beginning" if start is None else f"{start:%Y-%m-%d %H:%M} UTC",
+            )
+            last_seen = None
             async for message in channel.history(
-                limit=None, after=after, oldest_first=True
+                limit=None, after=start, oldest_first=True
             ):
                 # No reactions here: old messages shouldn't get new reactions.
                 outcome = self.capture(message)
                 if outcome is not None:
                     counts[outcome] += 1
+                last_seen = message.created_at
+            if last_seen is not None:
+                self.storage.set_meta(mark_key, last_seen.isoformat())
+
         log.info(
             "Scan done: %d added, %d ignored (already had that day), "
             "%d ignored (not that day's puzzle)",
@@ -233,6 +251,47 @@ class KrillionBot(discord.Client):
             await interaction.response.send_message(embed=embed)
 
         @self.tree.command(
+            name="krillion-remove",
+            description="Admin: delete a player's result for a day for good",
+        )
+        @app_commands.describe(
+            player="Whose result to remove",
+            day="143, 05.12.2026, 05.12, yesterday, ... (default: today)",
+        )
+        @app_commands.default_permissions(manage_guild=True)  # hidden from others
+        @app_commands.guild_only()
+        async def krillion_remove(
+            interaction: discord.Interaction, player: discord.User, day: str = "today"
+        ) -> None:
+            # Double check at runtime: server admins can change who sees commands.
+            if not interaction.permissions.manage_guild:
+                await interaction.response.send_message(
+                    "Only server managers can remove results.", ephemeral=True
+                )
+                return
+            try:
+                puzzle = resolve_puzzle(day, today_in_new_york(datetime.now(UTC)))
+            except DayQueryError as error:
+                await interaction.response.send_message(str(error), ephemeral=True)
+                return
+
+            had_result = self.storage.remove_entry(player.id, puzzle)
+            log.info(
+                "%s removed #%d of %s (had a result: %s)",
+                interaction.user,
+                puzzle,
+                player.display_name,
+                had_result,
+            )
+            if had_result:
+                text = f"Removed {player.display_name}'s result for #{puzzle}."
+            else:
+                text = f"{player.display_name} had no result for #{puzzle}."
+            await interaction.response.send_message(
+                text + " Further posts for that day are ignored.", ephemeral=True
+            )
+
+        @self.tree.command(
             name="krillion-help", description="How to use the Krillion bot"
         )
         async def krillion_help(interaction: discord.Interaction) -> None:
@@ -243,8 +302,23 @@ class KrillionBot(discord.Client):
             name="sync", description=f"Re-read the last {SYNC_DAYS} days of results"
         )
         async def sync(interaction: discord.Interaction) -> None:
-            if await self._on_cooldown(interaction, "sync"):
+            # Server-wide limit, stored in the database so restarts don't reset it.
+            now = datetime.now(UTC)
+            last = self.storage.get_meta("last_sync")
+            wait = time_until_allowed(
+                datetime.fromisoformat(last) if last else None,
+                now,
+                timedelta(hours=self.config.sync_cooldown_hours),
+            )
+            if wait is not None:
+                available = int((now + wait).timestamp())
+                await interaction.response.send_message(
+                    "/sync was already run recently. "
+                    f"Available again <t:{available}:R>.",
+                    ephemeral=True,
+                )
                 return
+            self.storage.set_meta("last_sync", now.isoformat())
 
             # Reading history can take a few seconds; Discord wants an answer
             # within 3, so acknowledge first and reply when done.

@@ -28,3 +28,16 @@ def test_waiting_does_not_restart_the_cooldown():
     cooldown.try_use("sync", now=100)
     cooldown.try_use("sync", now=104)  # refused
     assert cooldown.try_use("sync", now=105) == 0
+
+
+def test_once_a_day_limit():
+    from datetime import UTC, datetime, timedelta
+
+    from krillion_bot.cooldown import time_until_allowed
+
+    day = timedelta(hours=24)
+    now = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    assert time_until_allowed(None, now, day) is None
+    assert time_until_allowed(now - timedelta(hours=25), now, day) is None
+    assert time_until_allowed(now - day, now, day) is None
+    assert time_until_allowed(now - timedelta(hours=20), now, day) == timedelta(hours=4)

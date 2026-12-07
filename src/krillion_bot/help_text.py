@@ -23,7 +23,8 @@ HELP_SECTIONS: list[tuple[str, str]] = [
     (
         "/sync",
         "Re-reads the last 7 days of the channel and adds any results "
-        "the bot missed (e.g. while it was offline).",
+        "the bot missed (e.g. while it was offline). Once a day for the "
+        "whole server.",
     ),
     (
         "/krillion-help",
@@ -34,5 +35,11 @@ HELP_SECTIONS: list[tuple[str, str]] = [
         "Paste your Krillion result in the channel. Only your first post of "
         "the day counts, and only for that day's puzzle.\n"
         "✅ saved · ❌ you already have a result today · ⏰ not today's puzzle",
+    ),
+    (
+        "/krillion-remove player:@name day:<day> (admins)",
+        "Deletes that player's result for the day (default today), e.g. if "
+        "someone cheated. It stays removed: /sync and new posts for that day "
+        "are ignored. Needs the Manage Server permission.",
     ),
 ]

@@ -94,3 +94,33 @@ def test_data_survives_reopening(tmp_path):
     second = Storage(path)
     assert second.scores_for_puzzle(143) == [anna(700, STARS)]
     second.close()
+
+
+def test_removed_entry_is_deleted_and_never_comes_back(storage):
+    add(storage, 1, 10, 143, 700, STARS)
+    assert storage.remove_entry(10, 143)
+    assert storage.scores_for_puzzle(143) == []
+    assert not add(storage, 2, 10, 143, 0, BLACKS)  # a new post
+    assert not add(storage, 1, 10, 143, 700, STARS)  # /sync re-reading it
+    assert storage.scores_for_puzzle(143) == []
+
+
+def test_remove_only_affects_that_member_and_day(storage):
+    add(storage, 1, 10, 143, 700, STARS)
+    add(storage, 2, 20, 143, 0, BLACKS, name="Ben")
+    add(storage, 3, 10, 144, 700, STARS)
+    storage.remove_entry(10, 143)
+    assert [s.member_id for s in storage.scores_for_puzzle(143)] == [20]
+    assert len(storage.scores_for_puzzle(144)) == 1
+
+
+def test_remove_without_a_result_still_blocks_the_day(storage):
+    assert not storage.remove_entry(10, 143)
+    assert not add(storage, 1, 10, 143, 700, STARS)
+
+
+def test_meta_values(storage):
+    assert storage.get_meta("last_sync") is None
+    storage.set_meta("last_sync", "a")
+    storage.set_meta("last_sync", "b")
+    assert storage.get_meta("last_sync") == "b"

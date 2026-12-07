@@ -53,15 +53,18 @@ class FakeChannel:
     """Mimics TextChannel.history: strictly after `after`, oldest first."""
 
     def __init__(self, name: str, messages: list[SimpleNamespace]) -> None:
+        self.id = hash(name)
         self.name = name
         self.messages = sorted(messages, key=lambda m: m.id)
         self.history_calls = 0
+        self.messages_read = 0
 
     async def history(self, limit=None, after=None, oldest_first=None):
         self.history_calls += 1
         assert oldest_first is True, "scan must read oldest first"
         for msg in self.messages:
             if after is None or msg.created_at > after:
+                self.messages_read += 1
                 yield msg
 
 
@@ -278,3 +281,35 @@ def test_scan_logs_each_paste_and_a_summary(caplog):
     captured = [line for line in lines if line.startswith("Captured #")]
     assert len(captured) == len(expected_results(messages, kinds, after=None))
     assert lines[-1].startswith(f"Scan done: {len(captured)} added")
+
+
+def test_sync_skips_messages_an_earlier_scan_already_read(tmp_path):
+    messages, kinds = build_server(seed=6, members=20, puzzles=range(50, 61))
+    channel = FakeChannel("general", messages)
+    bot = make_bot(":memory:", [channel])
+    window_start = ny_midnight(54)
+
+    asyncio.run(bot.scan_history(after=window_start))
+    first_read = channel.messages_read
+    assert first_read > 0
+
+    # Nothing new since: the second /sync reads no messages at all.
+    asyncio.run(bot.scan_history(after=window_start))
+    assert channel.messages_read == first_read
+
+    # New messages after the mark are read, and only those.
+    newest = max(m.created_at for m in messages)
+    extra, _ = build_server(seed=7, members=3, puzzles=range(61, 62))
+    later = [m for m in extra if m.created_at > newest]
+    channel.messages = sorted(channel.messages + later, key=lambda m: m.id)
+    asyncio.run(bot.scan_history(after=window_start))
+    assert channel.messages_read == first_read + len(later)
+
+
+def test_full_scan_ignores_the_marks(tmp_path):
+    messages, kinds = build_server(seed=8, members=10, puzzles=range(1, 21))
+    channel = FakeChannel("general", messages)
+    bot = make_bot(":memory:", [channel])
+    asyncio.run(bot.scan_history(after=ny_midnight(15)))  # sets the mark
+    asyncio.run(bot.scan_history(after=None))  # still reads everything
+    assert stored_results(bot) == expected_results(messages, kinds, after=None)

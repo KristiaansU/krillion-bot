@@ -23,6 +23,19 @@ CREATE TABLE IF NOT EXISTS posts (
     posted_at     TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS posts_by_puzzle ON posts (puzzle_number, member_id);
+
+-- Entries an admin removed: never stored again, even by /sync or a new post.
+CREATE TABLE IF NOT EXISTS removed (
+    member_id     INTEGER NOT NULL,
+    puzzle_number INTEGER NOT NULL,
+    PRIMARY KEY (member_id, puzzle_number)
+);
+
+-- Small key/value settings, e.g. when /sync last ran.
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -56,8 +69,12 @@ class Storage:
         """Store a post if it is the member's first for this puzzle.
 
         Returns True if it was stored, False if the member already has an
-        earlier (or this same) post for this puzzle.
+        earlier (or this same) post for this puzzle, or an admin removed
+        their entry for it.
         """
+        if self.is_removed(member_id, puzzle_number):
+            return False
+
         row = self.conn.execute(
             "SELECT MIN(message_id) FROM posts "
             "WHERE member_id = ? AND puzzle_number = ?",
@@ -86,6 +103,39 @@ class Storage:
                 ),
             )
         return True
+
+    def remove_entry(self, member_id: int, puzzle_number: int) -> bool:
+        """Delete a member's result for a puzzle and block it from coming back.
+
+        Returns True if there was a result to delete.
+        """
+        with self.conn:
+            cursor = self.conn.execute(
+                "DELETE FROM posts WHERE member_id = ? AND puzzle_number = ?",
+                (member_id, puzzle_number),
+            )
+            self.conn.execute(
+                "INSERT OR IGNORE INTO removed VALUES (?, ?)",
+                (member_id, puzzle_number),
+            )
+        return cursor.rowcount > 0
+
+    def is_removed(self, member_id: int, puzzle_number: int) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM removed WHERE member_id = ? AND puzzle_number = ?",
+            (member_id, puzzle_number),
+        ).fetchone()
+        return row is not None
+
+    def get_meta(self, key: str) -> str | None:
+        row = self.conn.execute(
+            "SELECT value FROM meta WHERE key = ?", (key,)
+        ).fetchone()
+        return None if row is None else str(row[0])
+
+    def set_meta(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
 
     def scores_for_puzzle(self, puzzle_number: int) -> list[MemberScore]:
         """Each member's score for one puzzle."""

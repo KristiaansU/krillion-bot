@@ -15,6 +15,7 @@ class Config:
     cooldown_seconds: float
     full_scan_on_startup: bool
     database_path: str
+    sync_cooldown_hours: float = 24
 
 
 def _flag(name: str) -> bool:
@@ -36,4 +37,5 @@ def load_config() -> Config:
         cooldown_seconds=float(os.environ.get("COMMAND_COOLDOWN_SECONDS", "5")),
         full_scan_on_startup=_flag("FULL_SCAN_ON_STARTUP"),
         database_path=os.environ.get("DATABASE_PATH", "krillion.sqlite3"),
+        sync_cooldown_hours=float(os.environ.get("SYNC_COOLDOWN_HOURS", "24")),
     )

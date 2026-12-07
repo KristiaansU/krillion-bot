@@ -38,7 +38,7 @@ def test_day_lines_medals_scores_and_emojis():
         f"🥇 **300** · Ben · {ROW}",
         f"🥈 **200** · Carl · {ROW}",
         f"🥉 **100** · Anna · {ROW}",
-        f"4. **50** · Dora · {ROW}",
+        f"4.\u2007 **50** · Dora · {ROW}",
     ]
 
 
@@ -100,3 +100,17 @@ def test_summary_text():
 
 def test_summary_empty():
     assert summary_lines({}) == "No results stored yet."
+
+
+def test_place_labels():
+    from krillion_bot.leaderboard import place_label
+
+    assert [place_label(n) for n in (1, 2, 3, 4, 9, 10, 23)] == [
+        "🥇",
+        "🥈",
+        "🥉",
+        "4.\u2007",
+        "9.\u2007",
+        "10.",
+        "23.",
+    ]

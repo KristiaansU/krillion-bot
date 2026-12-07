@@ -11,9 +11,17 @@ from krillion_bot.storage import MemberScore
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
 
+# Places 4-10 get keycap emojis so they're as wide as the medals.
+KEYCAPS = {n: f"{n}\ufe0f\u20e3" for n in range(4, 10)} | {10: "🔟"}
+
+
 def place_label(rank: int) -> str:
-    """🥇 🥈 🥉 for the podium, then "4." "5." ..."""
-    return MEDALS.get(rank, f"{rank}.")
+    """🥇 🥈 🥉 for the podium, 4️⃣ ... 🔟 after that, then "11." and so on."""
+    if rank in MEDALS:
+        return MEDALS[rank]
+    if rank in KEYCAPS:
+        return KEYCAPS[rank]
+    return f"{rank}."
 
 
 def ranks(values: list[Fraction]) -> list[int]:

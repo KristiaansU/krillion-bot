@@ -30,10 +30,10 @@ python -m krillion_bot
 - `/krillion day:summary`: wins per member and which puzzles; ties split the win.
 - `/sync`: re-read the last 7 days in every channel the bot can read.
 
-New pastes are captured silently in any channel the bot can read; Discord
-channel permissions decide which (give it #general only). Set `DEBUG=true` to
-log every captured or skipped paste. Each member's first post of a day counts;
-later posts for that day are ignored.
+New pastes are marked with a reaction: ✅ saved, ❌ the player already has a
+result that day, ⏰ not today's puzzle. Only each member's first post of the
+day counts. The bot reads any channel it has access to, so give it #general
+only. Set `DEBUG=true` to log every captured or skipped paste.
 
 ## Deploy
 

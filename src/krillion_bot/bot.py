@@ -1,10 +1,11 @@
-"""The Discord bot: silent capture, /sync and /krillion."""
+"""The Discord bot: capture pastes, /sync and /krillion."""
 
 from __future__ import annotations
 
 import logging
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import discord
 from discord import app_commands
@@ -21,6 +22,14 @@ log = logging.getLogger("krillion_bot")
 
 SYNC_DAYS = 7
 EMBED_COLOUR = discord.Colour(0xF4A6A0)  # shrimp pink
+
+# What capture() did with a paste, and the reaction a live post gets for it.
+Outcome = Literal["saved", "duplicate", "wrong_day"]
+REACTIONS: dict[Outcome, str] = {
+    "saved": "✅",
+    "duplicate": "❌",
+    "wrong_day": "⏰",
+}
 
 
 class KrillionBot(discord.Client):
@@ -41,12 +50,16 @@ class KrillionBot(discord.Client):
 
     # --- Capturing results -------------------------------------------------
 
-    def capture(self, message: discord.Message) -> bool:
-        """Store a message if it holds a valid paste. Returns True if stored."""
+    def capture(self, message: discord.Message) -> Outcome | None:
+        """Store a message if it holds a valid paste of today's puzzle.
+
+        Returns None for anything that isn't a valid paste (chat, bots,
+        broken pastes), otherwise what happened to it.
+        """
         # Discord only sends us messages from channels the bot can view, so
         # channel permissions decide where results are collected.
         if message.author.bot or message.guild is None:
-            return False
+            return None
 
         try:
             result = parse_result(message.content)
@@ -54,14 +67,23 @@ class KrillionBot(discord.Client):
             log.debug(
                 "Skipped broken paste from %s: %s", message.author.display_name, error
             )
-            return False
+            return None
         if result is None:
-            return False
+            return None
+
+        name = message.author.display_name
 
         # Only the puzzle of the day it was posted counts (New York midnight
         # switch). Uses the message's own time, so /sync of old days still works.
-        if result.puzzle_number != current_puzzle_number(message.created_at):
-            return False
+        posted_day_puzzle = current_puzzle_number(message.created_at)
+        if result.puzzle_number != posted_day_puzzle:
+            log.debug(
+                "Ignored #%d from %s: today is #%d",
+                result.puzzle_number,
+                name,
+                posted_day_puzzle,
+            )
+            return "wrong_day"
 
         stored = self.storage.add_post(
             message_id=message.id,
@@ -72,7 +94,6 @@ class KrillionBot(discord.Client):
             emojis=result.emojis,
             posted_at=message.created_at,
         )
-        name = message.author.display_name
         if stored:
             log.debug(
                 "Captured #%d: %s scored %d", result.puzzle_number, name, result.score
@@ -83,7 +104,7 @@ class KrillionBot(discord.Client):
                 result.puzzle_number,
                 name,
             )
-        return stored
+        return "saved" if stored else "duplicate"
 
     def readable_channels(self) -> list[discord.TextChannel]:
         """Text channels where the bot may read the message history."""
@@ -102,7 +123,8 @@ class KrillionBot(discord.Client):
             async for message in channel.history(
                 limit=None, after=after, oldest_first=True
             ):
-                if self.capture(message):
+                # No reactions here: old messages shouldn't get new reactions.
+                if self.capture(message) == "saved":
                     new += 1
             log.info("Scanned #%s (after=%s)", channel.name, after)
         log.info("Scan done: %d new results", new)
@@ -132,7 +154,13 @@ class KrillionBot(discord.Client):
         await self.register_commands(guild)
 
     async def on_message(self, message: discord.Message) -> None:
-        self.capture(message)
+        outcome = self.capture(message)
+        if outcome is None:
+            return
+        try:
+            await message.add_reaction(REACTIONS[outcome])
+        except discord.HTTPException as error:  # e.g. missing Add Reactions
+            log.warning("Could not react in #%s: %s", message.channel, error)
 
     # --- Slash commands ----------------------------------------------------
 

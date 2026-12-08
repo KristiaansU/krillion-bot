@@ -124,3 +124,25 @@ def test_meta_values(storage):
     storage.set_meta("last_sync", "a")
     storage.set_meta("last_sync", "b")
     assert storage.get_meta("last_sync") == "b"
+
+
+def test_saved_name_beats_name_on_posts(storage):
+    add(storage, 1, 10, 143, 700, STARS, name="Anna")
+    storage.save_names({10: "Anna 🦐"})
+    assert storage.scores_for_puzzle(143)[0].member_name == "Anna 🦐"
+    storage.save_names({10: "Anna 2"})
+    assert storage.scores_for_puzzle(143)[0].member_name == "Anna 2"
+
+
+def test_old_database_gets_names_table(tmp_path):
+    path = str(tmp_path / "old.sqlite3")
+    old = Storage(path)
+    add(old, 1, 10, 143, 700, STARS)
+    old.conn.execute("DROP TABLE member_names")  # like a database from before
+    old.close()
+
+    reopened = Storage(path)
+    assert reopened.scores_for_puzzle(143) == [anna(700, STARS)]
+    reopened.save_names({10: "Anna B"})
+    assert reopened.scores_for_puzzle(143)[0].member_name == "Anna B"
+    reopened.close()

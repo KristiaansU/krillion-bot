@@ -16,9 +16,10 @@ from krillion_bot.cooldown import Cooldown, time_until_allowed
 from krillion_bot.day_query import DayQueryError, resolve_puzzle
 from krillion_bot.help_text import HELP_SECTIONS
 from krillion_bot.leaderboard import day_lines, day_title, summary_lines
+from krillion_bot.names import NameCache, with_names
 from krillion_bot.parser import InvalidResultError, parse_result
 from krillion_bot.puzzle_day import current_puzzle_number, today_in_new_york
-from krillion_bot.storage import Storage
+from krillion_bot.storage import MemberScore, Storage
 
 log = logging.getLogger("krillion_bot")
 
@@ -51,6 +52,7 @@ class KrillionBot(discord.Client):
         self.config = config
         self.storage = Storage(config.database_path)
         self.cooldown = Cooldown(config.cooldown_seconds)
+        self.names = NameCache()
         self.tree = app_commands.CommandTree(self)
         self.did_first_ready = False
         self._add_commands()
@@ -198,10 +200,55 @@ class KrillionBot(discord.Client):
         outcome = self.capture(message)
         if outcome is None:
             return
+        # Live messages carry the poster's current nickname: keep it.
+        if isinstance(message.author, discord.Member):
+            self.names.remember(message.author.id, message.author.display_name)
+            self.storage.save_names({message.author.id: message.author.display_name})
         try:
             await message.add_reaction(REACTIONS[outcome])
         except discord.HTTPException as error:  # e.g. missing Add Reactions
             log.warning("Could not react in #%s: %s", message.channel, error)
+
+    # --- Current nicknames -----------------------------------------------
+
+    async def current_names(
+        self, interaction: discord.Interaction, member_ids: set[int]
+    ) -> dict[int, str]:
+        """Current server nicknames of these members (those still in the server).
+
+        Looking people up can take a moment, and Discord wants an answer to
+        a slash command within 3 seconds, so this defers the reply first if
+        it has to ask Discord. Reply with send_reply() afterwards.
+        """
+        guild = interaction.guild
+        if guild is None:  # used in a DM: no nicknames there
+            return {}
+
+        async def fetch(member_id: int) -> str | None:
+            member = guild.get_member(member_id)  # cached; often not, see below
+            if member is None:
+                try:
+                    # One member by id: works without the privileged Server
+                    # Members intent (only listing *all* members needs it).
+                    member = await guild.fetch_member(member_id)
+                except discord.NotFound:
+                    return None  # left the server: keep the stored name
+            return member.display_name  # nickname, else global name, else username
+
+        if self.names.missing(member_ids):
+            await interaction.response.defer()
+        names = await self.names.resolve(member_ids, fetch)
+        self.storage.save_names(names)
+        return names
+
+    @staticmethod
+    async def send_reply(
+        interaction: discord.Interaction, embed: discord.Embed
+    ) -> None:
+        if interaction.response.is_done():  # deferred while looking up names
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.response.send_message(embed=embed)
 
     # --- Slash commands ----------------------------------------------------
 
@@ -228,12 +275,18 @@ class KrillionBot(discord.Client):
                 return
 
             if query == "summary":
+                all_scores = self.storage.all_scores()
+                ids = {s.member_id for day in all_scores.values() for s in day}
+                names = await self.current_names(interaction, ids)
+                renamed: dict[int, list[MemberScore]] = {
+                    puzzle: with_names(day, names) for puzzle, day in all_scores.items()
+                }
                 embed = discord.Embed(
                     title="Krillion wins 🦐",
-                    description=summary_lines(self.storage.all_scores()),
+                    description=summary_lines(renamed),
                     colour=EMBED_COLOUR,
                 )
-                await interaction.response.send_message(embed=embed)
+                await self.send_reply(interaction, embed)
                 return
 
             try:
@@ -243,6 +296,8 @@ class KrillionBot(discord.Client):
                 return
 
             scores = self.storage.scores_for_puzzle(puzzle)
+            names = await self.current_names(interaction, {s.member_id for s in scores})
+            scores = with_names(scores, names)
             embed = discord.Embed(
                 title=day_title(puzzle) + " 🦐",
                 description=day_lines(scores),
@@ -251,7 +306,7 @@ class KrillionBot(discord.Client):
             if scores:
                 plural = "player" if len(scores) == 1 else "players"
                 embed.set_footer(text=f"{len(scores)} {plural}")
-            await interaction.response.send_message(embed=embed)
+            await self.send_reply(interaction, embed)
 
         @self.tree.command(
             name="krillion-remove",

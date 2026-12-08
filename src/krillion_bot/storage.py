@@ -31,6 +31,15 @@ CREATE TABLE IF NOT EXISTS removed (
     PRIMARY KEY (member_id, puzzle_number)
 );
 
+-- The newest name we know for each member: their server nickname as seen
+-- on a live post or a leaderboard lookup. Used when they can't be looked up
+-- (e.g. they left the server). Older databases get this table on startup and
+-- fall back to the name stored with their newest post.
+CREATE TABLE IF NOT EXISTS member_names (
+    member_id INTEGER PRIMARY KEY,
+    name      TEXT    NOT NULL
+);
+
 -- Small key/value settings, e.g. when /sync last ran.
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -137,6 +146,13 @@ class Storage:
         with self.conn:
             self.conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
 
+    def save_names(self, names: dict[int, str]) -> None:
+        """Remember members' current names, e.g. after a nickname change."""
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO member_names VALUES (?, ?)", names.items()
+            )
+
     def scores_for_puzzle(self, puzzle_number: int) -> list[MemberScore]:
         """Each member's score for one puzzle."""
         return self._scores(puzzle_number).get(puzzle_number, [])
@@ -170,11 +186,17 @@ class Storage:
         return scores
 
     def _latest_names(self) -> dict[int, str]:
-        """Each member's display name from their most recent post."""
+        """Each member's newest known name.
+
+        That's the one saved by save_names(), or else the name on their most
+        recent post. The bot swaps in live nicknames before showing them.
+        """
         names: dict[int, str] = {}
         rows = self.conn.execute(
             "SELECT member_id, member_name FROM posts ORDER BY message_id"
         )
         for member_id, name in rows:
             names[member_id] = name  # later posts overwrite earlier ones
+        for member_id, name in self.conn.execute("SELECT * FROM member_names"):
+            names[member_id] = name
         return names

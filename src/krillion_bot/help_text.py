@@ -18,7 +18,8 @@ HELP_SECTIONS: list[tuple[str, str]] = [
     (
         "/krillion day:summary",
         "Wins per player and which puzzles they won. "
-        "A tie splits the win, e.g. 2 winners get 1/2 each.",
+        "Equal scores go to whoever has more 🌟, then 🏮, 🦑, 🐟, 🫧. "
+        "Only identical results split the win, e.g. 1/2 each.",
     ),
     (
         "/sync",

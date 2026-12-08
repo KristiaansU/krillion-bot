@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from krillion_bot.parser import EMOJI_SCORES
 from krillion_bot.puzzle_day import puzzle_date
 from krillion_bot.storage import MemberScore
 
@@ -41,17 +42,59 @@ def day_title(puzzle_number: int) -> str:
     return f"Krillion #{puzzle_number} · {day:%a} {day.day} {day:%b %Y}"
 
 
+# Countback order for equal scores: most 🌟, then 🏮, 🦑, 🐟, 🫧 (⬛ is worth 0).
+COUNTBACK = sorted(
+    (e for e, points in EMOJI_SCORES.items() if points > 0),
+    key=lambda e: -EMOJI_SCORES[e],
+)
+
+
+def standing(entry: MemberScore) -> tuple[int, ...]:
+    """What decides a day's ranking: score, then the countback emoji counts.
+
+    Bigger is better. Two players with equal standings are fully tied.
+    """
+    return (entry.score, *(entry.emojis.count(e) for e in COUNTBACK))
+
+
+def day_places(standings: list[tuple[int, ...]]) -> list[int]:
+    """Place numbers for one day's rows, already sorted best first.
+
+    The top three distinct standings get medal places 1, 2, 3, shared by
+    everyone fully tied on them (e.g. one gold, two silvers, then bronze).
+    Rows below the medals count on from 4, one number each, even when tied:
+    the earlier post is already listed first.
+    """
+    places: list[int] = []
+    medal = 0  # 1-3 while handing out medals, 4 once they're all gone
+    next_place = 4
+    for position, value in enumerate(standings):
+        if medal <= 3 and (position == 0 or value != standings[position - 1]):
+            medal += 1
+        if medal <= 3:
+            places.append(medal)
+        else:
+            places.append(next_place)
+            next_place += 1
+    return places
+
+
 def day_lines(scores: list[MemberScore]) -> str:
-    """Leaderboard for one puzzle, highest score first."""
+    """Leaderboard for one puzzle, best first.
+
+    Equal scores are split by countback (more 🌟, then 🏮, ...). `scores` must
+    be in posting order (storage returns them by message id); sorted() keeps
+    that order for full ties, so whoever posted first is listed first.
+    """
     if not scores:
         return "No results yet."
 
-    ordered = sorted(scores, key=lambda s: (-s.score, s.member_name.lower()))
-    places = ranks([Fraction(s.score) for s in ordered])
+    ordered = sorted(scores, key=standing, reverse=True)
+    places = day_places([standing(s) for s in ordered])
     lines = []
-    for rank, entry in zip(places, ordered, strict=True):
+    for place, entry in zip(places, ordered, strict=True):
         lines.append(
-            f"{place_label(rank)} **{entry.score}** · {entry.member_name} · "
+            f"{place_label(place)} **{entry.score}** · {entry.member_name} · "
             f"{entry.emojis}"
         )
     return "\n".join(lines)
@@ -66,14 +109,17 @@ class MemberWins:
 
 
 def count_wins(all_scores: dict[int, list[MemberScore]]) -> dict[int, MemberWins]:
-    """Wins per member. A puzzle shared by N tied winners gives each 1/N."""
+    """Wins per member, decided like day_lines (score, then countback).
+
+    A puzzle shared by N fully tied winners gives each 1/N.
+    """
     totals: dict[int, MemberWins] = {}
     for puzzle_number in sorted(all_scores):
         scores = all_scores[puzzle_number]
         if not scores:
             continue
-        best = max(s.score for s in scores)
-        winners = [s for s in scores if s.score == best]
+        best = max(standing(s) for s in scores)
+        winners = [s for s in scores if standing(s) == best]
         share = Fraction(1, len(winners))
         for winner in winners:
             if winner.member_id not in totals:

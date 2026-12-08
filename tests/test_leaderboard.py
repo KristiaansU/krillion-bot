@@ -3,6 +3,7 @@ from fractions import Fraction
 from krillion_bot.leaderboard import (
     count_wins,
     day_lines,
+    day_places,
     day_title,
     format_fraction,
     ranks,
@@ -42,13 +43,72 @@ def test_day_lines_medals_scores_and_emojis():
     ]
 
 
-def test_day_lines_ties_share_a_medal():
-    text = day_lines([score(ANNA, 300), score(BEN, 500), score(CARL, 500)])
+def test_day_lines_ties_share_a_medal_and_first_poster_is_listed_first():
+    # Posting order: Carl, Anna, Ben.
+    text = day_lines([score(CARL, 500), score(ANNA, 300), score(BEN, 500)])
     assert text.splitlines() == [
-        f"🥇 **500** · Ben · {ROW}",
         f"🥇 **500** · Carl · {ROW}",
-        f"🥉 **300** · Anna · {ROW}",
+        f"🥇 **500** · Ben · {ROW}",
+        f"🥈 **300** · Anna · {ROW}",
     ]
+
+
+def test_full_tie_order_ignores_names():
+    # Same emojis, so post order decides: Dora posted before Anna.
+    text = day_lines([score(DORA, 400), score(ANNA, 400)])
+    assert [line.split(" · ")[1] for line in text.splitlines()] == ["Dora", "Anna"]
+
+
+TWO_STARS = "🌟🌟⬛⬛⬛⬛⬛"  # 200
+ONE_STAR = "🌟🦑🫧🫧🫧🫧⬛"  # 200
+TWO_LANTERNS = "🏮🏮🐟⬛⬛⬛⬛"  # 200
+THREE_SQUIDS = "🦑🦑🦑🫧🫧⬛⬛"  # 200
+
+
+def test_countback_more_stars_wins_the_tie():
+    # Ben posted first, but Anna has more 🌟.
+    text = day_lines([score(BEN, 200, ONE_STAR), score(ANNA, 200, TWO_STARS)])
+    assert text.splitlines() == [
+        f"🥇 **200** · Anna · {TWO_STARS}",
+        f"🥈 **200** · Ben · {ONE_STAR}",
+    ]
+
+
+def test_countback_goes_down_to_lanterns():
+    # No 🌟 on either side, so 🏮 decides.
+    text = day_lines([score(BEN, 200, THREE_SQUIDS), score(ANNA, 200, TWO_LANTERNS)])
+    assert [line[0] for line in text.splitlines()] == ["🥇", "🥈"]
+    assert "Anna" in text.splitlines()[0]
+
+
+def test_higher_score_still_beats_countback():
+    text = day_lines([score(ANNA, 200, TWO_STARS), score(BEN, 250, THREE_SQUIDS)])
+    assert "Ben" in text.splitlines()[0]
+
+
+def test_count_wins_uses_countback():
+    wins = count_wins({143: [score(BEN, 200, ONE_STAR), score(ANNA, 200, TWO_STARS)]})
+    assert wins[ANNA].wins == 1
+    assert BEN not in wins
+
+
+def test_day_places_dense_medals_then_numbers():
+    # One gold, two silvers, then bronze, 4., 5. as in the request.
+    standings = [(500,), (400,), (400,), (300,), (200,), (100,)]
+    assert day_places(standings) == [1, 2, 2, 3, 4, 5]
+
+
+def test_day_places_tied_bronze_then_tied_rows_get_their_own_number():
+    standings = [(500,), (400,), (300,), (300,), (200,), (200,), (100,)]
+    assert day_places(standings) == [1, 2, 3, 3, 4, 5, 6]
+
+
+def test_day_places_everyone_tied():
+    assert day_places([(300, 1), (300, 1), (300, 1)]) == [1, 1, 1]
+
+
+def test_day_places_past_ten():
+    assert day_places([(1000 - n,) for n in range(12)]) == list(range(1, 13))
 
 
 def test_day_lines_empty():

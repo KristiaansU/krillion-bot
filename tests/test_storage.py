@@ -146,3 +146,12 @@ def test_old_database_gets_names_table(tmp_path):
     reopened.save_names({10: "Anna B"})
     assert reopened.scores_for_puzzle(143)[0].member_name == "Anna B"
     reopened.close()
+
+
+def test_scores_come_back_in_posting_order(storage):
+    # /sync can store an older post after a newer one; order is by message id.
+    add(storage, 30, 3, 143, 700, STARS, name="Carl")
+    add(storage, 10, 1, 143, 700, STARS, name="Anna")
+    add(storage, 20, 2, 143, 0, BLACKS, name="Ben")
+    names = [s.member_name for s in storage.scores_for_puzzle(143)]
+    assert names == ["Anna", "Ben", "Carl"]

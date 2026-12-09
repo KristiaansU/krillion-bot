@@ -16,7 +16,7 @@ HELP_SECTIONS: list[tuple[str, str]] = [
         "• `yesterday`, `3 days ago`, `last week`",
     ),
     (
-        "/krillion day:summary",
+        "/wins",
         "Wins per player and which puzzles they won. "
         "Equal scores go to whoever has more 🌟, then 🏮, 🦑, 🐟, 🫧. "
         "Only identical results split the win, e.g. 1/2 each.",

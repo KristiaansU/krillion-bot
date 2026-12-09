@@ -27,7 +27,7 @@ python -m krillion_bot
   player's emoji row.
 - `/krillion day:<day>`: another day. `<day>` can be `143`, `05.12.2026`,
   `05-12-2026`, `05.12` (this year), `yesterday`, `3 days ago` or `last week`.
-- `/krillion day:summary`: wins per member and which puzzles. Equal scores are decided by countback (more 🌟, then 🏮, 🦑, 🐟, 🫧); only identical results split the win.
+- `/wins`: wins per member and which puzzles. Equal scores are decided by countback (more 🌟, then 🏮, 🦑, 🐟, 🫧); only identical results split the win.
 - `/sync`: re-read the last 7 days in every channel the bot can read; skips
   messages an earlier scan already read. Once per `SYNC_COOLDOWN_HOURS` (24).
 - `/krillion-remove player:@name day:<day>` (Manage Server only): delete a

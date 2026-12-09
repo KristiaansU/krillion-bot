@@ -265,28 +265,13 @@ class KrillionBot(discord.Client):
     def _add_commands(self) -> None:
         @self.tree.command(name="krillion", description="Krillion leaderboard")
         @app_commands.describe(
-            day="143, 05.12.2026, 05.12, yesterday, 3 days ago, or summary"
+            day="143, 05.12.2026, 05.12, yesterday, 3 days ago, last week"
         )
         async def krillion(
             interaction: discord.Interaction, day: str = "today"
         ) -> None:
             query = day.strip().lower()
             if await self._on_cooldown(interaction, f"krillion {query}"):
-                return
-
-            if query == "summary":
-                all_scores = self.storage.all_scores()
-                ids = {s.member_id for day in all_scores.values() for s in day}
-                names = await self.current_names(interaction, ids)
-                renamed: dict[int, list[MemberScore]] = {
-                    puzzle: with_names(day, names) for puzzle, day in all_scores.items()
-                }
-                embed = discord.Embed(
-                    title="Krillion wins 🦐",
-                    description=summary_lines(renamed),
-                    colour=EMBED_COLOUR,
-                )
-                await self.send_reply(interaction, embed)
                 return
 
             try:
@@ -306,6 +291,23 @@ class KrillionBot(discord.Client):
             if scores:
                 plural = "player" if len(scores) == 1 else "players"
                 embed.set_footer(text=f"{len(scores)} {plural}")
+            await self.send_reply(interaction, embed)
+
+        @self.tree.command(name="wins", description="Krillion wins per player")
+        async def wins(interaction: discord.Interaction) -> None:
+            if await self._on_cooldown(interaction, "wins"):
+                return
+            all_scores = self.storage.all_scores()
+            ids = {s.member_id for day in all_scores.values() for s in day}
+            names = await self.current_names(interaction, ids)
+            renamed: dict[int, list[MemberScore]] = {
+                puzzle: with_names(day, names) for puzzle, day in all_scores.items()
+            }
+            embed = discord.Embed(
+                title="Krillion wins 🦐",
+                description=summary_lines(renamed),
+                colour=EMBED_COLOUR,
+            )
             await self.send_reply(interaction, embed)
 
         @self.tree.command(

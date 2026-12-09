@@ -20,7 +20,7 @@ def test_allowed_again_after_cooldown():
 def test_different_parameters_have_separate_cooldowns():
     cooldown = Cooldown(5)
     cooldown.try_use("krillion today", now=100)
-    assert cooldown.try_use("krillion summary", now=101) == 0
+    assert cooldown.try_use("krillion yesterday", now=101) == 0
 
 
 def test_waiting_does_not_restart_the_cooldown():

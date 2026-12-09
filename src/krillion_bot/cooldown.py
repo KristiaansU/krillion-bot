@@ -1,7 +1,7 @@
 """Server-wide cooldown for slash commands.
 
 The key is the exact command plus its parameters, e.g. "krillion today", so
-"/krillion" and "/krillion summary" have separate cooldowns.
+"/krillion" and "/krillion day:yesterday" have separate cooldowns.
 """
 
 from __future__ import annotations

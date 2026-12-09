@@ -5,20 +5,20 @@ answers `/krillion` and `/sync`.
 
 ## Setup (once)
 
+Needs [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
 ```bash
-python -m venv .venv             # a private Python + packages for this project
-source .venv/Scripts/activate    # Git Bash on Windows (Linux/macOS: .venv/bin/activate)
-pip install -e ".[dev]"          # -e = editable: code changes apply without reinstalling
-pytest                           # run the tests
-ruff check .                     # lint (style + common bugs)
-mypy                             # type-check src/
+uv sync                          # creates .venv with the pinned Python and all dependencies
+uv run pytest                    # run the tests
+uv run ruff check .              # lint (style + common bugs)
+uv run mypy                      # type-check src/
 ```
 
 ## Run
 
 ```bash
 cp .env.example .env             # then fill in the token
-python -m krillion_bot
+uv run python -m krillion_bot
 ```
 
 ## Commands
@@ -42,5 +42,6 @@ only. Set `DEBUG=true` to log every captured or skipped paste.
 
 ## Deploy
 
-`deploy/krillion-bot.service` is a systemd unit for a Linux server.
+`deploy/krillion-bot.service` is a systemd unit for a Linux server. The server
+needs uv; `deploy/update.sh` installs with `uv sync --locked --no-dev`.
 

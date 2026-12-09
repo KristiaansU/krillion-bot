@@ -10,7 +10,7 @@ dependencies = [
     "tzdata; sys_platform == 'win32'",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
     "pytest>=9",
     "ruff>=0.17",
@@ -18,11 +18,8 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=69"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["src"]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

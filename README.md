@@ -62,6 +62,8 @@ uv run mypy                      # type-check src/
 - `/krillion day:<day>`: another day. `<day>` can be `143`, `05.12.2026`,
   `05-12-2026`, `05.12` (this year), `yesterday`, `3 days ago` or `last week`.
 - `/wins`: wins per member and which puzzles. Equal scores are decided by countback (more 🌟, then 🏮, 🦑, 🐟, 🫧); only identical results split the win.
+- `/best`: each member's best score ever and the day they got it, ranked like
+  `/krillion`. If a member matched their best later, the first day is shown.
 - `/sync`: re-read the last 7 days in every channel the bot can read; skips
   messages an earlier scan already read. Once per `SYNC_COOLDOWN_HOURS` (24).
 - `/krillion-remove player:@name day:<day>` (Manage Server only): delete a

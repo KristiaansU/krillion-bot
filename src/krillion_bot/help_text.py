@@ -22,6 +22,11 @@ HELP_SECTIONS: list[tuple[str, str]] = [
         "Only identical results split the win, e.g. 1/2 each.",
     ),
     (
+        "/best",
+        "Everyone's best score ever and the day they got it. If they matched "
+        "it later, the first day is shown.",
+    ),
+    (
         "/sync",
         "Re-reads the last 7 days of the channel and adds any results "
         "the bot missed (e.g. while it was offline). Once a day for the "

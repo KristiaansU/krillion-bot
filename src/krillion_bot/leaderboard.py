@@ -38,8 +38,13 @@ def ranks(values: list[Fraction]) -> list[int]:
 
 def day_title(puzzle_number: int) -> str:
     """'Krillion #143 · Sat 5 Dec 2026'."""
+    return f"Krillion #{puzzle_number} · {day_text(puzzle_number)}"
+
+
+def day_text(puzzle_number: int) -> str:
+    """'Sat 5 Dec 2026'."""
     day = puzzle_date(puzzle_number)
-    return f"Krillion #{puzzle_number} · {day:%a} {day.day} {day:%b %Y}"
+    return f"{day:%a} {day.day} {day:%b %Y}"
 
 
 # Countback order for equal scores: most 🌟, then 🏮, 🦑, 🐟, 🫧 (⬛ is worth 0).
@@ -96,6 +101,43 @@ def day_lines(scores: list[MemberScore]) -> str:
         lines.append(
             f"{place_label(place)} **{entry.score}** · {entry.member_name} · "
             f"{entry.emojis}"
+        )
+    return "\n".join(lines)
+
+
+def best_results(
+    all_scores: dict[int, list[MemberScore]],
+) -> list[tuple[int, MemberScore]]:
+    """Each member's best result ever as (puzzle_number, result), best first.
+
+    Results are compared like in day_lines (score, then countback). If a member
+    has equally good results on several days, the first of those days counts.
+    Members who are fully tied are listed by who got there first.
+    """
+    best: dict[int, tuple[int, MemberScore]] = {}
+    for puzzle_number in sorted(all_scores):
+        for entry in all_scores[puzzle_number]:
+            current = best.get(entry.member_id)
+            if current is None or standing(entry) > standing(current[1]):
+                best[entry.member_id] = (puzzle_number, entry)
+
+    # Sort by day first; the second sort keeps that order for full ties.
+    by_day = sorted(best.values(), key=lambda result: result[0])
+    return sorted(by_day, key=lambda result: standing(result[1]), reverse=True)
+
+
+def best_lines(all_scores: dict[int, list[MemberScore]]) -> str:
+    """Everyone's best result ever and the day they got it, best first."""
+    results = best_results(all_scores)
+    if not results:
+        return "No results stored yet."
+
+    places = day_places([standing(entry) for _, entry in results])
+    lines = []
+    for place, (puzzle_number, entry) in zip(places, results, strict=True):
+        lines.append(
+            f"{place_label(place)} **{entry.score}** · {entry.member_name} · "
+            f"{entry.emojis} · {day_text(puzzle_number)} (#{puzzle_number})"
         )
     return "\n".join(lines)
 

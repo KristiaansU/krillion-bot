@@ -263,6 +263,19 @@ def test_remove_command_is_hidden_from_non_admins(bot):
     assert command.guild_only
 
 
+def test_best_command_shows_score_day_and_current_nickname(bot):
+    bot.capture(message(PASTE))
+    bot.names.remember(10, "Anna 🦐")  # renamed since posting
+    command = bot.tree.get_command("best")
+    interaction, sent = fake_interaction()
+    interaction.guild = SimpleNamespace(id=1)
+    interaction.response.is_done = lambda: False
+    asyncio.run(command.callback(interaction))
+    assert sent["embed"].description == (
+        "🥇 **385** · Anna 🦐 · 🌟🦑🏮🫧⬛🐟🌟 · Sat 5 Dec 2026 (#143)"
+    )
+
+
 def test_sync_runs_once_a_day(bot):
     command = bot.tree.get_command("sync")
     first, sent_first = fake_interaction()

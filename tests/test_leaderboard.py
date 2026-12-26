@@ -1,6 +1,7 @@
 from fractions import Fraction
 
 from krillion_bot.leaderboard import (
+    best_lines,
     count_wins,
     day_lines,
     day_places,
@@ -160,6 +161,51 @@ def test_summary_text():
 
 def test_summary_empty():
     assert summary_lines({}) == "No results stored yet."
+
+
+def test_best_lines_one_row_per_member_with_the_day():
+    text = best_lines(
+        {
+            143: [score(ANNA, 500), score(BEN, 300)],
+            144: [score(BEN, 700), score(ANNA, 100)],
+        }
+    )
+    assert text.splitlines() == [
+        f"🥇 **700** · Ben · {ROW} · Sun 6 Dec 2026 (#144)",
+        f"🥈 **500** · Anna · {ROW} · Sat 5 Dec 2026 (#143)",
+    ]
+
+
+def test_best_equal_results_show_the_first_day():
+    # Dictionary order must not matter: /sync can add older days later.
+    text = best_lines({144: [score(ANNA, 500)], 143: [score(ANNA, 500)]})
+    assert text == f"🥇 **500** · Anna · {ROW} · Sat 5 Dec 2026 (#143)"
+
+
+def test_best_uses_countback_between_a_members_own_days():
+    text = best_lines(
+        {143: [score(ANNA, 200, ONE_STAR)], 144: [score(ANNA, 200, TWO_STARS)]}
+    )
+    assert TWO_STARS in text and "(#144)" in text
+
+
+def test_best_ties_share_a_medal_and_the_earlier_day_is_first():
+    text = best_lines(
+        {
+            143: [score(CARL, 100), score(BEN, 500)],
+            144: [score(ANNA, 500), score(CARL, 300)],
+        }
+    )
+    rows = [line.split(" · ")[:2] for line in text.splitlines()]
+    assert rows == [
+        ["🥇 **500**", "Ben"],
+        ["🥇 **500**", "Anna"],
+        ["🥈 **300**", "Carl"],
+    ]
+
+
+def test_best_empty():
+    assert best_lines({}) == "No results stored yet."
 
 
 def test_place_labels():

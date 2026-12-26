@@ -15,7 +15,7 @@ from krillion_bot.config import Config
 from krillion_bot.cooldown import Cooldown, time_until_allowed
 from krillion_bot.day_query import DayQueryError, resolve_puzzle
 from krillion_bot.help_text import HELP_SECTIONS
-from krillion_bot.leaderboard import day_lines, day_title, summary_lines
+from krillion_bot.leaderboard import best_lines, day_lines, day_title, summary_lines
 from krillion_bot.names import NameCache, with_names
 from krillion_bot.parser import InvalidResultError, parse_result
 from krillion_bot.puzzle_day import current_puzzle_number, today_in_new_york
@@ -241,6 +241,15 @@ class KrillionBot(discord.Client):
         self.storage.save_names(names)
         return names
 
+    async def all_scores_with_names(
+        self, interaction: discord.Interaction
+    ) -> dict[int, list[MemberScore]]:
+        """Scores for every puzzle, with current nicknames filled in."""
+        all_scores = self.storage.all_scores()
+        ids = {s.member_id for day in all_scores.values() for s in day}
+        names = await self.current_names(interaction, ids)
+        return {puzzle: with_names(day, names) for puzzle, day in all_scores.items()}
+
     @staticmethod
     async def send_reply(
         interaction: discord.Interaction, embed: discord.Embed
@@ -297,15 +306,22 @@ class KrillionBot(discord.Client):
         async def wins(interaction: discord.Interaction) -> None:
             if await self._on_cooldown(interaction, "wins"):
                 return
-            all_scores = self.storage.all_scores()
-            ids = {s.member_id for day in all_scores.values() for s in day}
-            names = await self.current_names(interaction, ids)
-            renamed: dict[int, list[MemberScore]] = {
-                puzzle: with_names(day, names) for puzzle, day in all_scores.items()
-            }
+            all_scores = await self.all_scores_with_names(interaction)
             embed = discord.Embed(
                 title="Krillion wins 🦐",
-                description=summary_lines(renamed),
+                description=summary_lines(all_scores),
+                colour=EMBED_COLOUR,
+            )
+            await self.send_reply(interaction, embed)
+
+        @self.tree.command(name="best", description="Everyone's best Krillion score")
+        async def best(interaction: discord.Interaction) -> None:
+            if await self._on_cooldown(interaction, "best"):
+                return
+            all_scores = await self.all_scores_with_names(interaction)
+            embed = discord.Embed(
+                title="Krillion best scores 🦐",
+                description=best_lines(all_scores),
                 colour=EMBED_COLOUR,
             )
             await self.send_reply(interaction, embed)
